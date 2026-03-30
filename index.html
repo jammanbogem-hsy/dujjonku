@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>두쫀쿠 소셜 데이터 리포트</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/wordcloud@1.2.2/src/wordcloud2.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#0a0f1e;color:#e2e8f0;min-height:100vh}
+
+/* ── Header ── */
+.header{background:linear-gradient(135deg,#1e3a5f,#0f2744);padding:40px 32px 32px;border-bottom:1px solid #1e3a5f}
+.header h1{font-size:2rem;font-weight:800;color:#f8fafc;margin-bottom:8px}
+.header .meta{color:#94a3b8;font-size:.9rem;display:flex;gap:20px;flex-wrap:wrap;margin-bottom:20px}
+.header .meta span{display:flex;align-items:center;gap:6px}
+.source-badges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{padding:4px 12px;border-radius:9999px;font-size:.75rem;font-weight:600;border:1px solid}
+.badge-naver{background:rgba(3,199,90,.15);border-color:#03c75a;color:#03c75a}
+.badge-youtube{background:rgba(255,0,0,.15);border-color:#ff4444;color:#ff4444}
+.badge-x{background:rgba(255,255,255,.1);border-color:#aaa;color:#aaa}
+
+/* ── Story Banner ── */
+.story-banner{background:#1e293b;border-left:4px solid #38bdf8;padding:20px 24px;margin:24px 32px;border-radius:0 12px 12px 0;font-size:1rem;line-height:1.8;color:#cbd5e1}
+.story-banner strong{color:#38bdf8}
+
+/* ── Layout ── */
+.main{padding:24px 32px;display:flex;flex-direction:column;gap:24px}
+.section-title{font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.section-title::after{content:'';flex:1;height:1px;background:#1e293b}
+
+/* ── KPI ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.kpi{background:#1e293b;border-radius:12px;padding:20px;border:1px solid #334155;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.kpi-blue::before{background:#38bdf8}
+.kpi-green::before{background:#34d399}
+.kpi-amber::before{background:#fbbf24}
+.kpi-purple::before{background:#a78bfa}
+.kpi-value{font-size:2rem;font-weight:800;color:#f8fafc;line-height:1}
+.kpi-label{font-size:.8rem;color:#64748b;margin-top:6px}
+.kpi-sub{font-size:.75rem;color:#94a3b8;margin-top:4px}
+
+/* ── Chart boxes ── */
+.card{background:#1e293b;border-radius:12px;border:1px solid #334155;overflow:hidden}
+.card-header{padding:16px 20px;border-bottom:1px solid #334155;display:flex;align-items:center;justify-content:space-between}
+.card-title{font-size:.95rem;font-weight:600;color:#e2e8f0}
+.card-desc{font-size:.78rem;color:#64748b;margin-top:2px}
+.card-body{padding:20px}
+.chart{width:100%;height:340px}
+.chart-lg{width:100%;height:420px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+/* ── Emotion words ── */
+.emotion-section{padding:0 20px 20px}
+.emotion-row{display:flex;gap:16px;margin-top:8px;flex-wrap:wrap}
+.emotion-group{flex:1;min-width:180px}
+.emotion-group h4{font-size:.75rem;font-weight:600;margin-bottom:8px}
+.emotion-group.pos h4{color:#34d399}
+.emotion-group.neg h4{color:#f87171}
+.emotion-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:3px 10px;border-radius:9999px;font-size:.75rem;border:1px solid}
+.chip-pos{background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.4);color:#34d399}
+.chip-neg{background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.4);color:#f87171}
+
+/* ── Knowledge graph ── */
+.graph-layout{display:grid;grid-template-columns:1fr 340px;gap:0}
+.graph-area{border-right:1px solid #334155}
+#chart-graph{width:100%;height:520px}
+.graph-panel{padding:20px;overflow-y:auto;max-height:520px}
+.graph-panel-default{color:#64748b;font-size:.85rem;text-align:center;padding-top:40px;line-height:1.8}
+.graph-panel-default .icon{font-size:2rem;margin-bottom:12px}
+.node-detail{display:none}
+.node-detail.active{display:block}
+.node-name{font-size:1.1rem;font-weight:700;color:#f8fafc;margin-bottom:4px}
+.node-cluster{font-size:.78rem;color:#94a3b8;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #334155}
+.detail-section{margin-bottom:16px}
+.detail-label{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-bottom:8px}
+.related-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.related-chip{padding:3px 10px;border-radius:9999px;font-size:.75rem;background:#0f172a;border:1px solid #334155;color:#94a3b8;cursor:pointer}
+.related-chip:hover{border-color:#38bdf8;color:#38bdf8}
+.sample-text{background:#0f172a;border-radius:8px;padding:10px 12px;font-size:.8rem;color:#cbd5e1;line-height:1.6;margin-bottom:6px;border-left:3px solid #334155}
+
+/* ── Spike reports ── */
+.spike-list{display:flex;flex-direction:column;gap:12px}
+.spike-card{background:#0f172a;border-radius:8px;padding:16px;border-left:4px solid #f59e0b}
+.spike-date{font-weight:700;color:#f59e0b;font-size:.85rem;margin-bottom:4px}
+.spike-trigger{font-size:1rem;font-weight:600;color:#f8fafc;margin-bottom:8px}
+.spike-explain{font-size:.85rem;color:#94a3b8;line-height:1.6;margin-bottom:10px}
+.spike-keywords{display:flex;gap:6px;flex-wrap:wrap}
+.spike-kw{padding:2px 8px;border-radius:9999px;font-size:.72rem;background:#1e293b;border:1px solid #334155;color:#94a3b8}
+
+/* ── Source breakdown ── */
+.source-bar{display:flex;height:8px;border-radius:9999px;overflow:hidden;margin:8px 0}
+.source-legend{display:flex;gap:16px;font-size:.78rem;color:#94a3b8;margin-top:6px}
+.source-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px}
+
+/* ── Modal ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;display:none;align-items:center;justify-content:center}
+.modal-overlay.active{display:flex}
+.modal-box{background:#1e293b;border-radius:16px;width:min(700px,95vw);max-height:80vh;overflow:hidden;display:flex;flex-direction:column;border:1px solid #334155}
+.modal-header{padding:16px 20px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center}
+.modal-title{font-size:1rem;font-weight:700;color:#f8fafc}
+.modal-close{cursor:pointer;color:#64748b;font-size:1.2rem;background:none;border:none}
+.modal-body{overflow-y:auto;padding:16px;flex:1}
+.modal-item{background:#0f172a;border-radius:8px;padding:12px;margin-bottom:8px;border-left:3px solid #334155}
+.modal-item-meta{font-size:.72rem;margin-bottom:6px;display:flex;gap:8px}
+.modal-item-text{font-size:.85rem;color:#cbd5e1;line-height:1.6}
+
+/* ── Spike outlier ── */
+.extreme-spike{border-left-color:#ef4444 !important}
+.extreme-badge{background:#ef4444;color:#fff;font-size:.68rem;padding:2px 8px;border-radius:9999px;font-weight:700;margin-left:8px}
+
+/* ── Insight card ── */
+.insight-card{background:linear-gradient(135deg,#1e3a5f,#0f2744);border:1px solid #2563eb;border-radius:12px;padding:20px;margin-bottom:16px}
+.insight-title{font-size:.85rem;font-weight:700;color:#60a5fa;margin-bottom:12px}
+.insight-item{font-size:.82rem;color:#cbd5e1;line-height:1.7;padding-left:12px;border-left:2px solid #3b82f6;margin-bottom:8px}
+
+/* ── Word cloud ── */
+.wc-toggle-btn{font-size:.72rem;padding:4px 10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#94a3b8;cursor:pointer}
+.wc-toggle-btn:hover{border-color:#38bdf8;color:#38bdf8}
+#wc-canvas-wrap{display:none;width:100%;height:280px;position:relative}
+
+footer{text-align:center;color:#334155;font-size:.72rem;padding:24px;border-top:1px solid #1e293b;margin-top:8px}
+
+@media(max-width:900px){
+  .two-col{grid-template-columns:1fr}
+  .graph-layout{grid-template-columns:1fr}
+  .graph-panel{max-height:300px;border-top:1px solid #334155}
+  .header{padding:24px 16px}
+  .main{padding:16px}
+}
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<div class="header">
+  <h1>"두쫀쿠" 소셜 데이터 분석 리포트</h1>
+  <div class="meta">
+    <span>📅 수집기간: 2025-01-01 ~ 2026-03-30</span>
+    <span>🔍 분석일: 2026-03-30</span>
+    <span>📊 총 4,466건</span>
+  </div>
+  <div class="source-badges">
+    <span class="badge badge-naver">네이버 뉴스 3,067건</span><span class="badge badge-youtube">YouTube 댓글 1,399건</span>
+  </div>
+</div>
+
+<!-- ── STORY BANNER ── -->
+<div class="story-banner" id="story-text">
+  <strong>📖 리포트 요약</strong> &nbsp; 두쫀쿠(두바이 쫀득 쿠키)는 한때 전국을 강타하며 '완판' 행진을 이어갔던 인기 디저트입니다. 하지만 그 인기는 빠르게 식어 '버터떡' 등 새로운 유행에 자리를 내주었고, 이는 최근 먹거리 트렌드의 '초단기화' 현상을 보여줍니다. 한편, '논산딸기축제'와 같은 행사에서 새로운 맛으로 변주되거나, 베이킹 체험 프로그램, 심지어 연예인 콘텐츠에도 등장하며 다양한 방식으로 소비되고 활용되었습니다.
+</div>
+
+<div class="main">
+
+  <!-- KPI -->
+  <div>
+    <div class="section-title">핵심 지표</div>
+    <div class="kpi-grid">
+      <div class="kpi kpi-blue">
+        <div class="kpi-value" id="kpi-total">4,466</div>
+        <div class="kpi-label">총 수집 건수</div>
+        <div class="kpi-sub">네이버 뉴스 + YouTube 댓글</div>
+      </div>
+      <div class="kpi kpi-green">
+        <div class="kpi-value" id="kpi-pos">—</div>
+        <div class="kpi-label">평균 긍정 비율</div>
+        <div class="kpi-sub">전체 군집 평균</div>
+      </div>
+      <div class="kpi kpi-amber">
+        <div class="kpi-value" id="kpi-spikes">—</div>
+        <div class="kpi-label">폭증 감지 일수</div>
+        <div class="kpi-sub">이동평균 2배 초과 기준</div>
+      </div>
+      <div class="kpi kpi-purple">
+        <div class="kpi-value" id="kpi-clusters">—</div>
+        <div class="kpi-label">주요 의견 군집</div>
+        <div class="kpi-sub">Gemini AI 분석</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 시계열 -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">📈 일별 언급량 동향</div>
+        <div class="card-desc">날짜별 실제 발행/게시 데이터 기준 — 수집량이 아닌 원본 날짜로 집계</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <!-- 출처별 비율 바 -->
+      <div style="margin-bottom:16px">
+        <div style="font-size:.78rem;color:#64748b;margin-bottom:4px">출처 구성</div>
+        <div class="source-bar" id="source-bar"></div>
+        <div class="source-legend" id="source-legend"></div>
+      </div>
+      <div id="chart-ts" class="chart-lg"></div>
+    </div>
+  </div>
+
+  <!-- 감정 분석 + 군집 -->
+  <div class="two-col">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">😊 군집별 감정 분석</div>
+          <div class="card-desc">실제 텍스트에서 추출한 감정 표현 포함</div>
+        </div>
+        <button class="wc-toggle-btn" id="wc-btn" onclick="toggleWordCloud()">☁️ 워드클라우드</button>
+      </div>
+      <div class="card-body" style="padding-bottom:0">
+        <div id="chart-sentiment" class="chart" style="height:280px"></div>
+        <div id="wc-canvas-wrap">
+          <canvas id="wc-canvas"></canvas>
+        </div>
+      </div>
+      <div class="emotion-section" id="emotion-words"></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">🔵 의견 군집 분포</div>
+          <div class="card-desc">어떤 주제로 대화가 나뉘었나 (클릭하면 관련 텍스트 확인)</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="chart-pie" class="chart" style="height:280px"></div>
+        <div id="cluster-stories" style="margin-top:16px;display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 지식 그래프 -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">🕸️ 키워드 관계 지식 그래프</div>
+        <div class="card-desc">노드를 클릭하면 연결된 키워드와 관련 내용을 오른쪽에서 확인할 수 있어요</div>
+      </div>
+    </div>
+    <div class="graph-layout">
+      <div class="graph-area">
+        <div id="chart-graph"></div>
+      </div>
+      <div class="graph-panel">
+        <div class="graph-panel-default" id="graph-default">
+          <div class="icon">👆</div>
+          <strong style="color:#94a3b8;display:block;margin-bottom:8px">노드를 클릭해보세요</strong>
+          키워드를 클릭하면<br>연결된 키워드와<br>관련 내용을 볼 수 있어요
+        </div>
+        <div class="node-detail" id="node-detail">
+          <div class="node-name" id="nd-name"></div>
+          <div class="node-cluster" id="nd-cluster"></div>
+          <div class="detail-section">
+            <div class="detail-label">연결된 키워드</div>
+            <div class="related-chips" id="nd-related"></div>
+          </div>
+          <div class="detail-section">
+            <div class="detail-label">실제 수집 텍스트</div>
+            <div id="nd-samples"></div>
+          </div>
+          <div class="detail-section" id="nd-emotion-section">
+            <div class="detail-label">감정 표현</div>
+            <div id="nd-emotions"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 폭증 분석 -->
+  <div class="card" id="spike-section" style="display:none">
+    <div class="card-header">
+      <div>
+        <div class="card-title">⚡ 언급 폭증 원인 분석</div>
+        <div class="card-desc">이동평균 대비 2배 이상 급증한 날의 결정적 원인</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="spike-list" id="spike-list"></div>
+    </div>
+  </div>
+
+</div>
+
+<footer>분석 엔진: Grok API (쿼리 확장) + Gemini gemini-2.5-flash (텍스트 분석) | 데이터 출처: 네이버 뉴스, YouTube | 2026-03-30</footer>
+
+<!-- ── MODAL ── -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title"></span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ────────────────────────────────────────────────────────────────────────────
+// DATA
+// ────────────────────────────────────────────────────────────────────────────
+const CLUSTER_DATA    = {"clusters": [{"id": 1, "label": "열풍과 인기", "positive_ratio": 0.9, "negative_ratio": 0.05, "positive_emotion_words": ["완판 행진", "역대급 흥행", "높은 인기", "뜨겁게 달궜던", "인기에 힘입어"], "negative_emotion_words": [], "keywords": ["두쫀쿠", "완판", "인기", "열풍", "딸기축제", "성심당", "K-디저트"], "sample_texts": ["딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다.", "올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다.", "한국의 '두바이 쫀득쿠키'(두쫀쿠)가 일본에서도 인기를 끌고 있는 가운데 일본의 한 무인 판매점에서 두쫀쿠를 노린 절도 사건이 발생해 현지 경찰이 수사에 나섰다."]}, {"id": 2, "label": "단명 유행", "positive_ratio": 0.1, "negative_ratio": 0.8, "positive_emotion_words": [], "negative_emotion_words": ["확 꺽였다", "큰 폭으로 떨어졌다", "짧은 유행", "씁쓸한 뒷맛", "보릿고개 갇힌"], "keywords": ["두쫀쿠", "유행", "단기화", "버터떡", "봄동 비빔밥", "트렌드", "검색량"], "sample_texts": ["두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다.", "'두쫀쿠(두바이 쫀득 쿠키)' 열풍이 채 가시기도 전에 방송인 강호동의 '봄동 비빔밥' 챌린지가 화제를 모았고 이어 중국식 디저트 '버터떡'이 새로운 트렌드로 떠올랐다.", "가격만 올려놓고… 두쫀쿠, 봄동, 버터떡 '짧은 유행' 씁쓸한 뒷맛 버터떡 전엔 봄동비빔밥이, 그 전엔 두바이쫀득쿠키(두쫀쿠)가 그랬다."]}, {"id": 3, "label": "활동 및 체험", "positive_ratio": 0.85, "negative_ratio": 0.05, "positive_emotion_words": ["즐거운 시간을 보냈다", "웃음을 안겼다", "힐링", "달콤한 쉼", "케미는 성공"], "negative_emotion_words": [], "keywords": ["두쫀쿠", "만들기", "체험", "김재환", "야노시호", "강남", "관악산", "미션", "테라리움"], "sample_texts": ["개장일인 28일에는 방문객을 위한 특별 행사로 '매직쇼', 아이와 부모가 함께하는 '두쫀쿠 만들기' 원데이클래스 등이 진행될 예정이다.", "이윽고 테라리움 재료인 흙이 초콜릿 같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다며 문득문득 초콜릿을 그리워했다.", "온라인상에서는 '두쫀쿠'(두바이 쫀득 쿠키)에 이어 '관쫀쿠'(관악산 인증)라는 표현이 등장할 정도다."]}], "edges": [{"source": "두쫀쿠", "target": "열풍", "weight": 5}, {"source": "두쫀쿠", "target": "완판", "weight": 4}, {"source": "두쫀쿠", "target": "유행", "weight": 5}, {"source": "유행", "target": "단기화", "weight": 4}, {"source": "두쫀쿠", "target": "버터떡", "weight": 3}, {"source": "두쫀쿠", "target": "만들기", "weight": 4}, {"source": "두쫀쿠", "target": "논산딸기축제", "weight": 4}, {"source": "두쫀쿠", "target": "성심당", "weight": 3}, {"source": "두쫀쿠", "target": "피스타치오", "weight": 2}, {"source": "두쫀쿠", "target": "김재환", "weight": 2}, {"source": "유행", "target": "경쟁", "weight": 3}, {"source": "버터떡", "target": "트렌드", "weight": 3}, {"source": "단기화", "target": "씁쓸한 뒷맛", "weight": 3}, {"source": "두쫀쿠", "target": "K-디저트", "weight": 2}, {"source": "관악산", "target": "관쫀쿠", "weight": 2}, {"source": "소상공인", "target": "보릿고개", "weight": 3}, {"source": "논산딸기축제", "target": "흥행", "weight": 4}], "story": "두쫀쿠(두바이 쫀득 쿠키)는 한때 전국을 강타하며 '완판' 행진을 이어갔던 인기 디저트입니다. 하지만 그 인기는 빠르게 식어 '버터떡' 등 새로운 유행에 자리를 내주었고, 이는 최근 먹거리 트렌드의 '초단기화' 현상을 보여줍니다. 한편, '논산딸기축제'와 같은 행사에서 새로운 맛으로 변주되거나, 베이킹 체험 프로그램, 심지어 연예인 콘텐츠에도 등장하며 다양한 방식으로 소비되고 활용되었습니다.", "summary": "'두쫀쿠'는 한때 전국을 휩쓴 인기 디저트였으나, '버터떡' 등 새로운 유행에 밀려 빠르게 인기가 식는 초단기 트렌드의 대표 사례가 되었습니다. 그럼에도 불구하고, 논산딸기축제 같은 지역 축제나 베이킹 체험 등 다양한 형태로 대중과의 접점을 넓히며 그 존재감을 이어갔습니다.", "source_stats": {"naver_news": 3067, "youtube_comment": 1399}};
+const SPIKE_DATA      = {"timeseries": [{"date": "2025-10-06", "count": 1}, {"date": "2025-10-08", "count": 1}, {"date": "2025-10-09", "count": 1}, {"date": "2025-10-11", "count": 1}, {"date": "2025-10-12", "count": 1}, {"date": "2025-10-15", "count": 1}, {"date": "2025-10-22", "count": 15}, {"date": "2025-10-25", "count": 13}, {"date": "2025-10-26", "count": 14}, {"date": "2025-10-27", "count": 4}, {"date": "2025-10-28", "count": 1}, {"date": "2025-10-30", "count": 1}, {"date": "2025-11-02", "count": 3}, {"date": "2025-11-04", "count": 1}, {"date": "2025-11-05", "count": 3}, {"date": "2025-11-06", "count": 1}, {"date": "2025-11-08", "count": 1}, {"date": "2025-11-09", "count": 1}, {"date": "2025-11-10", "count": 13}, {"date": "2025-11-11", "count": 2}, {"date": "2025-11-12", "count": 3}, {"date": "2025-11-14", "count": 1}, {"date": "2025-11-22", "count": 1}, {"date": "2025-11-26", "count": 1}, {"date": "2025-11-30", "count": 2}, {"date": "2025-12-02", "count": 2}, {"date": "2025-12-04", "count": 1}, {"date": "2025-12-05", "count": 1}, {"date": "2025-12-06", "count": 2}, {"date": "2025-12-08", "count": 2}, {"date": "2025-12-11", "count": 1}, {"date": "2025-12-13", "count": 1}, {"date": "2025-12-17", "count": 8}, {"date": "2025-12-18", "count": 4}, {"date": "2025-12-19", "count": 3}, {"date": "2025-12-20", "count": 4}, {"date": "2025-12-21", "count": 1}, {"date": "2025-12-22", "count": 3}, {"date": "2025-12-23", "count": 1}, {"date": "2025-12-24", "count": 13}, {"date": "2025-12-25", "count": 25}, {"date": "2025-12-26", "count": 19}, {"date": "2025-12-27", "count": 7}, {"date": "2025-12-28", "count": 1}, {"date": "2025-12-29", "count": 3}, {"date": "2025-12-30", "count": 26}, {"date": "2025-12-31", "count": 8}, {"date": "2026-01-01", "count": 7}, {"date": "2026-01-02", "count": 16}, {"date": "2026-01-03", "count": 90}, {"date": "2026-01-04", "count": 14}, {"date": "2026-01-05", "count": 14}, {"date": "2026-01-06", "count": 11}, {"date": "2026-01-07", "count": 9}, {"date": "2026-01-08", "count": 38}, {"date": "2026-01-09", "count": 20}, {"date": "2026-01-10", "count": 18}, {"date": "2026-01-11", "count": 51}, {"date": "2026-01-12", "count": 29}, {"date": "2026-01-13", "count": 32}, {"date": "2026-01-14", "count": 28}, {"date": "2026-01-15", "count": 28}, {"date": "2026-01-16", "count": 73}, {"date": "2026-01-17", "count": 38}, {"date": "2026-01-18", "count": 47}, {"date": "2026-01-19", "count": 48}, {"date": "2026-01-20", "count": 16}, {"date": "2026-01-21", "count": 81}, {"date": "2026-01-22", "count": 33}, {"date": "2026-01-23", "count": 53}, {"date": "2026-01-24", "count": 23}, {"date": "2026-01-25", "count": 23}, {"date": "2026-01-26", "count": 31}, {"date": "2026-01-27", "count": 28}, {"date": "2026-01-28", "count": 28}, {"date": "2026-01-29", "count": 26}, {"date": "2026-01-30", "count": 47}, {"date": "2026-01-31", "count": 15}, {"date": "2026-02-01", "count": 12}, {"date": "2026-02-02", "count": 38}, {"date": "2026-02-03", "count": 25}, {"date": "2026-02-04", "count": 43}, {"date": "2026-02-05", "count": 21}, {"date": "2026-02-06", "count": 45}, {"date": "2026-02-07", "count": 41}, {"date": "2026-02-08", "count": 22}, {"date": "2026-02-09", "count": 15}, {"date": "2026-02-10", "count": 78}, {"date": "2026-02-11", "count": 24}, {"date": "2026-02-12", "count": 18}, {"date": "2026-02-13", "count": 44}, {"date": "2026-02-14", "count": 19}, {"date": "2026-02-15", "count": 17}, {"date": "2026-02-16", "count": 20}, {"date": "2026-02-17", "count": 33}, {"date": "2026-02-18", "count": 14}, {"date": "2026-02-19", "count": 18}, {"date": "2026-02-20", "count": 49}, {"date": "2026-02-21", "count": 45}, {"date": "2026-02-22", "count": 58}, {"date": "2026-02-23", "count": 72}, {"date": "2026-02-24", "count": 41}, {"date": "2026-02-25", "count": 93}, {"date": "2026-02-26", "count": 52}, {"date": "2026-02-27", "count": 149}, {"date": "2026-02-28", "count": 28}, {"date": "2026-03-01", "count": 56}, {"date": "2026-03-02", "count": 27}, {"date": "2026-03-03", "count": 29}, {"date": "2026-03-04", "count": 47}, {"date": "2026-03-05", "count": 46}, {"date": "2026-03-06", "count": 43}, {"date": "2026-03-07", "count": 18}, {"date": "2026-03-08", "count": 18}, {"date": "2026-03-09", "count": 67}, {"date": "2026-03-10", "count": 26}, {"date": "2026-03-11", "count": 72}, {"date": "2026-03-12", "count": 35}, {"date": "2026-03-13", "count": 22}, {"date": "2026-03-14", "count": 39}, {"date": "2026-03-15", "count": 50}, {"date": "2026-03-16", "count": 251}, {"date": "2026-03-17", "count": 162}, {"date": "2026-03-18", "count": 106}, {"date": "2026-03-19", "count": 111}, {"date": "2026-03-20", "count": 47}, {"date": "2026-03-21", "count": 10}, {"date": "2026-03-22", "count": 43}, {"date": "2026-03-23", "count": 250}, {"date": "2026-03-24", "count": 105}, {"date": "2026-03-25", "count": 88}, {"date": "2026-03-26", "count": 92}, {"date": "2026-03-27", "count": 63}, {"date": "2026-03-28", "count": 69}, {"date": "2026-03-29", "count": 48}, {"date": "2026-03-30", "count": 54}], "timeseries_by_source": {"naver_news": [{"date": "2025-11-22", "count": 1}, {"date": "2025-12-18", "count": 1}, {"date": "2025-12-20", "count": 1}, {"date": "2025-12-21", "count": 1}, {"date": "2025-12-22", "count": 2}, {"date": "2025-12-23", "count": 1}, {"date": "2025-12-26", "count": 3}, {"date": "2025-12-27", "count": 2}, {"date": "2025-12-30", "count": 3}, {"date": "2025-12-31", "count": 7}, {"date": "2026-01-01", "count": 2}, {"date": "2026-01-02", "count": 4}, {"date": "2026-01-03", "count": 3}, {"date": "2026-01-05", "count": 8}, {"date": "2026-01-06", "count": 2}, {"date": "2026-01-07", "count": 5}, {"date": "2026-01-08", "count": 6}, {"date": "2026-01-09", "count": 8}, {"date": "2026-01-10", "count": 12}, {"date": "2026-01-11", "count": 6}, {"date": "2026-01-12", "count": 11}, {"date": "2026-01-13", "count": 8}, {"date": "2026-01-14", "count": 5}, {"date": "2026-01-15", "count": 6}, {"date": "2026-01-16", "count": 9}, {"date": "2026-01-17", "count": 29}, {"date": "2026-01-18", "count": 40}, {"date": "2026-01-19", "count": 25}, {"date": "2026-01-20", "count": 8}, {"date": "2026-01-21", "count": 7}, {"date": "2026-01-22", "count": 15}, {"date": "2026-01-23", "count": 29}, {"date": "2026-01-24", "count": 2}, {"date": "2026-01-25", "count": 15}, {"date": "2026-01-26", "count": 25}, {"date": "2026-01-27", "count": 24}, {"date": "2026-01-28", "count": 11}, {"date": "2026-01-29", "count": 10}, {"date": "2026-01-30", "count": 35}, {"date": "2026-01-31", "count": 4}, {"date": "2026-02-01", "count": 4}, {"date": "2026-02-02", "count": 16}, {"date": "2026-02-03", "count": 7}, {"date": "2026-02-04", "count": 33}, {"date": "2026-02-05", "count": 18}, {"date": "2026-02-06", "count": 23}, {"date": "2026-02-07", "count": 14}, {"date": "2026-02-08", "count": 15}, {"date": "2026-02-09", "count": 8}, {"date": "2026-02-10", "count": 37}, {"date": "2026-02-11", "count": 8}, {"date": "2026-02-12", "count": 14}, {"date": "2026-02-13", "count": 13}, {"date": "2026-02-14", "count": 5}, {"date": "2026-02-15", "count": 10}, {"date": "2026-02-16", "count": 5}, {"date": "2026-02-17", "count": 16}, {"date": "2026-02-18", "count": 6}, {"date": "2026-02-19", "count": 6}, {"date": "2026-02-20", "count": 43}, {"date": "2026-02-21", "count": 36}, {"date": "2026-02-22", "count": 58}, {"date": "2026-02-23", "count": 40}, {"date": "2026-02-24", "count": 33}, {"date": "2026-02-25", "count": 89}, {"date": "2026-02-26", "count": 30}, {"date": "2026-02-27", "count": 137}, {"date": "2026-02-28", "count": 15}, {"date": "2026-03-01", "count": 41}, {"date": "2026-03-02", "count": 23}, {"date": "2026-03-03", "count": 25}, {"date": "2026-03-04", "count": 45}, {"date": "2026-03-05", "count": 46}, {"date": "2026-03-06", "count": 42}, {"date": "2026-03-07", "count": 16}, {"date": "2026-03-08", "count": 18}, {"date": "2026-03-09", "count": 52}, {"date": "2026-03-10", "count": 23}, {"date": "2026-03-11", "count": 53}, {"date": "2026-03-12", "count": 31}, {"date": "2026-03-13", "count": 19}, {"date": "2026-03-14", "count": 38}, {"date": "2026-03-15", "count": 48}, {"date": "2026-03-16", "count": 234}, {"date": "2026-03-17", "count": 158}, {"date": "2026-03-18", "count": 103}, {"date": "2026-03-19", "count": 107}, {"date": "2026-03-20", "count": 44}, {"date": "2026-03-21", "count": 9}, {"date": "2026-03-22", "count": 43}, {"date": "2026-03-23", "count": 250}, {"date": "2026-03-24", "count": 87}, {"date": "2026-03-25", "count": 83}, {"date": "2026-03-26", "count": 92}, {"date": "2026-03-27", "count": 60}, {"date": "2026-03-28", "count": 50}, {"date": "2026-03-29", "count": 39}, {"date": "2026-03-30", "count": 53}], "youtube_comment": [{"date": "2025-10-06", "count": 1}, {"date": "2025-10-08", "count": 1}, {"date": "2025-10-09", "count": 1}, {"date": "2025-10-11", "count": 1}, {"date": "2025-10-12", "count": 1}, {"date": "2025-10-15", "count": 1}, {"date": "2025-10-22", "count": 15}, {"date": "2025-10-25", "count": 13}, {"date": "2025-10-26", "count": 14}, {"date": "2025-10-27", "count": 4}, {"date": "2025-10-28", "count": 1}, {"date": "2025-10-30", "count": 1}, {"date": "2025-11-02", "count": 3}, {"date": "2025-11-04", "count": 1}, {"date": "2025-11-05", "count": 3}, {"date": "2025-11-06", "count": 1}, {"date": "2025-11-08", "count": 1}, {"date": "2025-11-09", "count": 1}, {"date": "2025-11-10", "count": 13}, {"date": "2025-11-11", "count": 2}, {"date": "2025-11-12", "count": 3}, {"date": "2025-11-14", "count": 1}, {"date": "2025-11-26", "count": 1}, {"date": "2025-11-30", "count": 2}, {"date": "2025-12-02", "count": 2}, {"date": "2025-12-04", "count": 1}, {"date": "2025-12-05", "count": 1}, {"date": "2025-12-06", "count": 2}, {"date": "2025-12-08", "count": 2}, {"date": "2025-12-11", "count": 1}, {"date": "2025-12-13", "count": 1}, {"date": "2025-12-17", "count": 8}, {"date": "2025-12-18", "count": 3}, {"date": "2025-12-19", "count": 3}, {"date": "2025-12-20", "count": 3}, {"date": "2025-12-22", "count": 1}, {"date": "2025-12-24", "count": 13}, {"date": "2025-12-25", "count": 25}, {"date": "2025-12-26", "count": 16}, {"date": "2025-12-27", "count": 5}, {"date": "2025-12-28", "count": 1}, {"date": "2025-12-29", "count": 3}, {"date": "2025-12-30", "count": 23}, {"date": "2025-12-31", "count": 1}, {"date": "2026-01-01", "count": 5}, {"date": "2026-01-02", "count": 12}, {"date": "2026-01-03", "count": 87}, {"date": "2026-01-04", "count": 14}, {"date": "2026-01-05", "count": 6}, {"date": "2026-01-06", "count": 9}, {"date": "2026-01-07", "count": 4}, {"date": "2026-01-08", "count": 32}, {"date": "2026-01-09", "count": 12}, {"date": "2026-01-10", "count": 6}, {"date": "2026-01-11", "count": 45}, {"date": "2026-01-12", "count": 18}, {"date": "2026-01-13", "count": 24}, {"date": "2026-01-14", "count": 23}, {"date": "2026-01-15", "count": 22}, {"date": "2026-01-16", "count": 64}, {"date": "2026-01-17", "count": 9}, {"date": "2026-01-18", "count": 7}, {"date": "2026-01-19", "count": 23}, {"date": "2026-01-20", "count": 8}, {"date": "2026-01-21", "count": 74}, {"date": "2026-01-22", "count": 18}, {"date": "2026-01-23", "count": 24}, {"date": "2026-01-24", "count": 21}, {"date": "2026-01-25", "count": 8}, {"date": "2026-01-26", "count": 6}, {"date": "2026-01-27", "count": 4}, {"date": "2026-01-28", "count": 17}, {"date": "2026-01-29", "count": 16}, {"date": "2026-01-30", "count": 12}, {"date": "2026-01-31", "count": 11}, {"date": "2026-02-01", "count": 8}, {"date": "2026-02-02", "count": 22}, {"date": "2026-02-03", "count": 18}, {"date": "2026-02-04", "count": 10}, {"date": "2026-02-05", "count": 3}, {"date": "2026-02-06", "count": 22}, {"date": "2026-02-07", "count": 27}, {"date": "2026-02-08", "count": 7}, {"date": "2026-02-09", "count": 7}, {"date": "2026-02-10", "count": 41}, {"date": "2026-02-11", "count": 16}, {"date": "2026-02-12", "count": 4}, {"date": "2026-02-13", "count": 31}, {"date": "2026-02-14", "count": 14}, {"date": "2026-02-15", "count": 7}, {"date": "2026-02-16", "count": 15}, {"date": "2026-02-17", "count": 17}, {"date": "2026-02-18", "count": 8}, {"date": "2026-02-19", "count": 12}, {"date": "2026-02-20", "count": 6}, {"date": "2026-02-21", "count": 9}, {"date": "2026-02-23", "count": 32}, {"date": "2026-02-24", "count": 8}, {"date": "2026-02-25", "count": 4}, {"date": "2026-02-26", "count": 22}, {"date": "2026-02-27", "count": 12}, {"date": "2026-02-28", "count": 13}, {"date": "2026-03-01", "count": 15}, {"date": "2026-03-02", "count": 4}, {"date": "2026-03-03", "count": 4}, {"date": "2026-03-04", "count": 2}, {"date": "2026-03-06", "count": 1}, {"date": "2026-03-07", "count": 2}, {"date": "2026-03-09", "count": 15}, {"date": "2026-03-10", "count": 3}, {"date": "2026-03-11", "count": 19}, {"date": "2026-03-12", "count": 4}, {"date": "2026-03-13", "count": 3}, {"date": "2026-03-14", "count": 1}, {"date": "2026-03-15", "count": 2}, {"date": "2026-03-16", "count": 17}, {"date": "2026-03-17", "count": 4}, {"date": "2026-03-18", "count": 3}, {"date": "2026-03-19", "count": 4}, {"date": "2026-03-20", "count": 3}, {"date": "2026-03-21", "count": 1}, {"date": "2026-03-24", "count": 18}, {"date": "2026-03-25", "count": 5}, {"date": "2026-03-27", "count": 3}, {"date": "2026-03-28", "count": 19}, {"date": "2026-03-29", "count": 9}, {"date": "2026-03-30", "count": 1}]}, "spike_dates": ["2025-10-22", "2025-10-25", "2025-11-10", "2025-12-17", "2025-12-24", "2025-12-25", "2025-12-30", "2026-01-03", "2026-01-08", "2026-01-11", "2026-01-16", "2026-01-21", "2026-02-10", "2026-02-20", "2026-02-27", "2026-03-09", "2026-03-16", "2026-03-23"], "spike_reports": [{"date": "2025-10-22", "trigger": "늘보 캐릭터 ASMR 먹방 영상 공개", "explanation": "따뜻한 갈색 옷을 입은 늘보 캐릭터가 쫀득한 쿠키를 맛있게 먹는 ASMR 먹방 영상이 공개되어 큰 화제가 되었습니다. 사용자들은 맛있는 음식과 생생하고 뛰어난 먹방 소리에 열광하며 댓글을 쏟아냈습니다.", "keywords": ["늘보", "ASMR", "먹방", "쿠키", "캐릭터"]}, {"date": "2025-10-25", "trigger": "인기 유튜버 '이사장님'의 신규 영상 공개", "explanation": "인기 유튜버 '이사장님' 채널에서 새로운 디저트 만들기 영상이 공개되면서 큰 화제가 되었습니다. 특히 10,000원으로 카다이프, 피스타치오 스프레드 등 비싼 재료를 활용해 디저트를 만드는 내용과 이사장님의 뛰어난 요리 실력에 대한 댓글 소통이 폭발적으로 증가했습니다.", "keywords": ["이사장님", "유튜브", "만원 챌린지", "디저트", "카다이프", "피스타치오"]}, {"date": "2025-11-10", "trigger": "유튜버 가오니의 두바이 초콜릿/디저트 먹방 브이로그 공개", "explanation": "유튜버 가오니가 두바이 초콜릿/디저트를 주제로 한 먹방 브이로그를 공개하면서 관련 언급량이 급증했습니다. 기존의 '두바이 디저트' 유행에 가오니의 영상이 불을 지폈고, 팬들은 가오니를 '두친자'라 부르며 열광적으로 반응했습니다.", "keywords": ["가오니", "두바이 초콜릿", "두바이 디저트", "유튜브 브이로그", "먹방"]}, {"date": "2025-12-17", "trigger": "유튜브 채널 '갓나온 맛도리'의 '쿠나파' 에피소드 공개", "explanation": "2025년 12월 17일 수요일, 유튜브 채널 '갓나온 맛도리'에서 중동 디저트 '쿠나파'를 다룬 새 에피소드가 공개되었습니다. 시청자들은 고가의 '쿠나파' 가격과 생소한 디저트에 대한 정보에 큰 관심을 보이며 관련 댓글을 쏟아냈습니다.", "keywords": ["쿠나파", "갓나온 맛도리", "먹트렌드", "새미님", "가격"]}, {"date": "2025-12-24", "trigger": "아이돌 (투어스 경민·신유, 라이즈 성찬, 조승연)의 뉴스 출연", "explanation": "2025년 12월 24일, 인기 아이돌 그룹 투어스의 경민, 신유와 라이즈의 성찬, 그리고 가수 조승연이 한 뉴스 프로그램의 클립에 출연하여 팬들 사이에서 큰 화제가 되었다. 아이돌의 예상치 못한 뉴스 출연에 팬들이 놀라움과 반가움을 표현하며 관련 언급이 급증했다.", "keywords": ["투어스", "라이즈", "조승연", "뉴스", "아이돌"]}, {"date": "2025-12-25", "trigger": "유튜버 떵개의 '두바이 쫀득 쿠키' 대량 먹방", "explanation": "유명 유튜버 떵개가 두바이 쫀득 쿠키를 엄청난 양으로 먹는 먹방 영상을 공개하면서 큰 화제가 되었다. 시청자들은 그의 압도적인 섭취량에 감탄하며 '두바이 왕자'에 비유하거나, 먹방 후 물림을 표현하는 등 뜨거운 반응을 보였다. 이는 '두바이 쫀득 쿠키'와 '떵개'가 결합된 밈과 권력에 비유되는 상황을 만들어내며 폭발적인 관심사를 이끌었다.", "keywords": ["떵개", "두바이 쫀득 쿠키", "먹방", "두바이", "권력"]}, {"date": "2025-12-30", "trigger": "'두바이 쫀득 쿠키(두쫀쿠)'의 폭발적인 인기와 유명인 먹방 인증", "explanation": "'두바이 쫀득 쿠키(두쫀쿠)'가 사회관계망서비스에서 큰 유행을 타면서 관련 게시물이 급증했다. 배우 윤은혜가 오픈런까지 해서 얻은 '두쫀쿠' 먹방을 인증하며 해당 트렌드에 불을 지폈고, 코믹한 시식 후기 밈이 대거 생성되며 폭발적인 관심을 모았다.", "keywords": ["두바이 쫀득 쿠키", "두쫀쿠", "윤은혜", "먹방", "밈", "오픈런"]}, {"date": "2026-01-03", "trigger": "삼대장 채널의 '두쫀쿠' 리뷰 영상 공개", "explanation": "2026년 1월 2일, 인기 유튜브 채널 '삼대장'에서 '두쫀쿠(두바이 쫀드기 쿠나파)' 디저트 리뷰 영상이 업로드되었습니다. 이 영상은 '두쫀쿠'의 맛, 가격, 유행 여부 등에 대한 폭넓은 논의를 촉발하며 다음 날인 1월 3일 관련 소셜 미디어 언급량이 급증하는 원인이 되었습니다.", "keywords": ["두쫀쿠", "삼대장", "두바이 쫀드기 쿠나파", "유튜브 리뷰", "먹방"]}, {"date": "2026-01-08", "trigger": "박지원 출연 유튜브 '요란한 미식가 EP.1 - 두바이 쫀득 쿠키' 영상 공개", "explanation": "인기 아이돌 박지원이 '두쫀쿠'(두바이 쫀득 쿠키)를 먹는 유튜브 영상 '요란한 미식가 EP.1'이 공개되며 큰 화제가 되었다. 이 영상은 이미 MZ세대 사이에서 유행하던 '두쫀쿠'에 대한 관심을 증폭시켰고, 박지원의 먹방과 유머러스한 반응이 결합되어 관련 언급이 폭발적으로 증가했다.", "keywords": ["두쫀쿠", "박지원", "요란한 미식가", "유튜브", "두바이 쫀득 쿠키", "먹방"]}, {"date": "2026-01-11", "trigger": "인기 유튜버 복희의 '두쫀쿠' 먹방 영상 공개", "explanation": "2026년 1월 11일, 유명 먹방 유튜버 복희가 막대한 양의 '두쫀쿠'(두바이 쫀득 쿠키)를 먹는 영상을 공개하며 폭발적인 반응을 얻었습니다. 이는 이미 쯔양 등 다른 유튜버들의 관심과 안성재 셰프의 관련 논란 해명(1월 10일)으로 형성된 '두쫀쿠' 열풍에 정점을 찍으며 소셜 미디어 활동량을 급증시켰습니다.", "keywords": ["복희", "두쫀쿠", "먹방", "두바이 쫀득 쿠키", "안성재"]}, {"date": "2026-01-16", "trigger": "이우재의 '두쫀쿠' 유행 종식 시도 유튜브 영상 공개", "explanation": "인기 유튜버 이우재(엠지우재)가 당시 유행하던 디저트 '두쫀쿠'를 맛보고 유행을 끝내려 했으나, 예상과 달리 맛있게 먹는 반전 모습과 귀여운 반응을 보여 큰 화제가 되면서 관련 언급이 폭발적으로 증가했다. 해당 영상은 '두쫀쿠'와 이우재의 유쾌한 케미로 시청자들의 높은 호응을 얻었다.", "keywords": ["이우재", "두쫀쿠", "유튜브", "몽중다과", "유행"]}, {"date": "2026-01-21", "trigger": "두바이 쫀득 쿠키(두쫀쿠)의 전국적인 유행 및 연예인 인증", "explanation": "2026년 1월 21일은 '두바이 쫀득 쿠키'(일명 두쫀쿠)가 소셜 미디어에서 폭발적인 유행의 정점을 찍은 날입니다. 배우 박신혜가 이날 두쫀쿠 먹방 사진을 공개하며 대중의 관심이 최고조에 달했고, 이미 확산 중이던 이색 디저트 트렌드에 불을 지폈습니다.", "keywords": ["두쫀쿠", "두바이 쫀득 쿠키", "유행 디저트", "박신혜", "셀럽 인증"]}, {"date": "2026-02-10", "trigger": "몰리얌X디모 렉스 EP 발매 및 '두쫀쿠 챌린지' 창시자 몰리얌 재조명", "explanation": "2026년 2월 10일, 가수 몰리얌과 디모 렉스의 프로젝트 EP '디몰리'가 발매되었다. 이 과정에서 '두바이 쫀득 쿠키(두쫀쿠) 챌린지'의 창시자인 몰리얌이 다시 주목받으며 관련 언급량이 급증했다.", "keywords": ["두쫀쿠", "몰리얌", "디모 렉스", "두쫀쿠 챌린지", "EP 발매"]}, {"date": "2026-02-20", "trigger": "전현무의 '무쫀쿠' 만들기가 '나 혼자 산다'에서 방영", "explanation": "이날 MBC '나 혼자 산다'에서 방송인 전현무가 인기 디저트 '두쫀쿠'를 자신만의 방식으로 재해석한 '무쫀쿠' 만들기에 도전하는 모습이 방영되었습니다. '유행 절단기'라는 별명으로 화제를 모았던 전현무가 이 트렌드에 직접 참여하며 사회적 관심이 폭발적으로 증가했습니다.", "keywords": ["두쫀쿠", "전현무", "나 혼자 산다", "무쫀쿠", "트렌드"]}, {"date": "2026-02-27", "trigger": "하이트진로 '두쫀쿠향에이슬' 출시", "explanation": "하이트진로가 2026년 2월 27일, 인기 디저트 '두바이 쫀득 쿠키(두쫀쿠)'의 맛과 향을 구현한 한정판 소주 '두쫀쿠향에이슬'을 출시했다. 이 신제품은 베이커리, 음료 등 다양한 카테고리로 확산되던 두쫀쿠 열풍을 주류 시장까지 확장하며 MZ세대 소비자들의 큰 관심을 끌었다.", "keywords": ["두쫀쿠", "하이트진로", "두쫀쿠향에이슬"]}, {"date": "2026-03-09", "trigger": "한국신용데이터(KCD)의 소상공인 매출 동향 분석 리포트 발표", "explanation": "이날 한국신용데이터(KCD)가 발표한 리포트에서 '두쫀쿠(두바이 쫀득 쿠키)' 열풍으로 지난해 4분기 베이커리·디저트 업종 매출이 9.5% 증가했으나, 운영 비용 급증으로 이익률은 하락했다는 내용이 보도되며 관련 논의가 활발해졌습니다. 또한 '두쫀쿠'의 뒤를 잇는 새로운 먹거리 트렌드로 '봄동 비빔밥'이 급부상하고 있다는 내용도 함께 언급되었습니다.", "keywords": ["두쫀쿠", "봄동 비빔밥", "소상공인 매출", "한국신용데이터", "디저트 트렌드"]}, {"date": "2026-03-16", "trigger": "한국물가정보의 '두쫀쿠' 등 유행 디저트 가격 급등 발표", "explanation": "한국물가정보가 '두바이 쫀득 쿠키(두쫀쿠)'를 포함한 유행 음식들의 재료비 및 완제품 가격이 큰 폭으로 상승했다는 조사 결과를 발표했습니다. 이로 인해 급변하는 디저트 트렌드 속 가격 인상과 소비자 피로도, 그리고 '버터떡' 같은 새로운 디저트의 부상에 대한 사회적 논의가 폭발적으로 증가했습니다.", "keywords": ["두쫀쿠", "물가 상승", "한국물가정보", "버터떡", "디저트 트렌드"]}, {"date": "2026-03-23", "trigger": "주요 제과업체들의 '두쫀쿠' 열풍 반영 신제품 출시", "explanation": "SNS에서 폭발적인 인기를 끌었던 '두바이 쫀득 쿠키(두쫀쿠)'의 유행에 발맞춰 주요 제과업체들이 관련 신제품들을 대거 출시했습니다. 크라운제과는 '두바이스타일 쵸코하임'을, 오리온은 '두쫀쿠'의 대안으로 '쉘위'의 인기를 강조하며 대중의 관심이 집중되었습니다. 이는 원재료 품귀 현상까지 겪던 '두쫀쿠' 열풍에 새로운 불을 지폈습니다.", "keywords": ["두쫀쿠", "쵸코하임", "쉘위", "피스타치오", "SNS 유행"]}], "total_collected": 4466};
+const KEYWORD_TEXTS   = {"김재환": [{"text": "워너원 재결합 1달도 안 남았다더니…몰라보게 홀쭉해진 김재환, 전역 ... 이윽고 테라리움 재료인 흙이 초콜릿 같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다며 문득문득 초콜릿을 그리워했다. 김재환은 디테일한 작업을 거쳐 풍성해진 테라리움 속에 기타를 치는 수달...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "워너원 김재환 &quot;흙이 초콜릿 같아&quot;…다이어트 중 웃픈 고백 김재환은 자신의 유튜브 채널 '김재환'에 지난 28일 '두쫀쿠, 석기시대.. 초콜릿 마트 방문? '흙의 정원'에 가다... 테라리움은 두쫀쿠가 연상된다고 표현해 웃음을 안겼다. 어느새 디테일한 작업을 거쳐 풍성해진 테라리움이...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "워너원 김재환 &quot;다이어트 중 모든 게 초콜릿으로 보여&quot; 이날 김재환은 &quot;요즘 다이어트를 하고 있는 중&quot;이라고 근황을 전하며 테라리움 재료인 흙이 초콜릿 같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다고 해 웃음을 자아냈다. 김재환은 디테일한 작업을...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "“흙이 초콜릿으로 보여”…김재환, 다이어트 중 ‘테라리움’ 도전기 현재 다이어트 중이라고 밝힌 그는 테라리움 재료인 흙을 보며 “전부 초콜릿 같다”라고 말하는가 하면, 완성되어가는 정원을 보며 꾸덕한 쿠키인 ‘두쫀쿠’가 연상된다며 입맛을 다시는 등 배고픔이 낳은 유쾌한...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "워너원 김재환, 요가 이어 테라리움 꾸미기 도전! 취향으로 채운 힐링 ... 이윽고 테라리움 재료인 흙이 초콜릿같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다며 문득문득 초콜릿을 그리워했다. 김재환은 디테일한 작업을 거쳐 풍성해진 테라리움 속에 기타를 치는 수달...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "박지훈도 놀라겠어‥전역 후 살 뺀 워너원 김재환, 얼굴 반쪽 됐네 이윽고 테라리움 재료인 흙이 초콜릿같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다며 문득문득 초콜릿을 그리워했다. 김재환은 디테일한 작업을 거쳐 풍성해진 테라리움 속에 기타를 치는 수달...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "워너원 김재환 “흙 만지니 안정감 찾아” 이윽고 테라리움 재료인 흙이 초콜릿같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다며 문득문득 초콜릿을 그리워했다. 김재환은 디테일한 작업을 거쳐 풍성해진 테라리움 속에 기타를 치는 수달...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "‘만기 전역’ 김재환의 차분한 휴식…테라리 만들기 도전 테라리움의 재료인 흙을 보며 “초콜릿 같다”고 입맛을 다시는가 하면, 이끼와 어우러진 완성형 테라리움을 보고는 초코 쿠키의 일종인 ‘두쫀쿠’가 연상된다며 초콜릿을 향한 애틋한 그리움을 드러내 웃음을...", "platform": "네이버 뉴스", "date": "2026-03-29"}], "단기화": [{"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다. 창억떡과 우베는 각각 이달 20일과 25일부터 검색량이 폭증했으나, 그 주기는 더 짧아질 것으로 보인다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 이른바 “억지 유행”이란 비판마저 나오는 ‘사백어(死白魚) 먹방’이 대표적이다. 팔딱거리는 사백어에 초장을...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "소상공인": [{"text": "'두쫀쿠' 유행에 소상공인 시장 흔드는 대기업...컨테이너 매입에 현금... 최근 '두쫀쿠'(두바이쫀득쿠키) 열풍이 이어지면서 소상공인과 대기업 간의 경쟁이 치열해지고 있다. 지난 2월 2일 더쎈뉴스 유튜브 채널에는 '대기업도 만드는 두쫀쿠 제2의 탕후루 될까?!'라는 제목의 영상이 업로드...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "[요즈음]&quot;연말에도 버터떡 찾는 손님 있을까요&quot;.…소상공인 울리는 유행... 요아정 가고 '두쫀쿠·버터떡' 부상 5년 전 대비 유행 주기 1/10 수준 급감 설비 투자비 회수 전 유행 끝물... 이번엔 '두쫀쿠'(두껍고 쫀득한 쿠키) 전용 오븐을 들였어요. 유행 따라가다 가랑이가 찢어질 판입니다.&quot; 버터떡을...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "[TOP's Pick] [유통] 코스맥스, 식약처와 K-뷰티 글로벌 경쟁력 강화 논의... 한 줄 코멘트 =&gt; 소상공인과 상생 활동 지속 ◆ NS홈쇼핑, 전통 떡 브랜드 ‘창억떡’ 방송 진행 NS홈쇼핑이 최근 SNS에서 두쫀쿠, 버터떡 다음으로 주목받고 있는 전통 떡 브랜드 ‘창억떡’ 특집방송을 23일 오후...", "platform": "네이버 뉴스", "date": "2026-03-20"}, {"text": "[취재파일] '버터떡' 열풍 확산…소상공인 &quot;유행 아닌 절박한 생존전략... '두쫀쿠' 유행에 맞춰 신제품을 선보였던 식품업계도 이번에는 '버터떡' 트렌드에도 빠르게 대응하는 동시에... ■ 두쫀쿠 후발주자 '버터떡'…디저트 초단기 유행 가속화 두바이쫀득쿠키(두쫀쿠)에 이어 '버터떡'이 새로운...", "platform": "네이버 뉴스", "date": "2026-03-17"}, {"text": "'24억 건물주' 권은비 &quot;저희 소상공인이 더 힘들다&quot; L호텔에 고충 토로 ... 그러던 중 최근 '두쫀쿠' 대란으로 수급이 어려워진 피스타치오에 대한 이야기가 나왔고, 김송기 상무가 피스타치오 구하기가 어렵다고 말하자 권은비가 &quot;대기업 때문에 저희 소상공인이 더 힘들다&quot;라며 자영업자...", "platform": "네이버 뉴스", "date": "2026-03-15"}, {"text": "'24억 건물주' 권은비, 5성급 호텔서 '산업 스파이' 의심…&quot;소상공인 힘... 딸기 뷔페 메뉴를 소개하던 김송기는 최근 '두쫀쿠'(두바이쫀득쿠키) 인기로 인한 수요 폭증으로 가격 오른 피스타치오가 든 디저트를 강조했다. 이에 권은비가 &quot;대기업 때문에 소상공인들 힘들다&quot;고 토로하자, 박명수...", "platform": "네이버 뉴스", "date": "2026-03-15"}, {"text": "[요즈음]&quot;연말에도 버터떡 찾는 손님 있을까요&quot;.…소상공인 울리는 유행... 한 검색어 트렌드 분석에 따르면 최근 디저트 유행 주기는 5년 전과 비교해 약 10분의 1 수준으로 단축됐다. 일례로 한동안 유행했던 요아정의 인기가 시들해지자 그 빈틈을 타고 들어온 것이 바로 두쫀쿠와 버터떡이다....", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "[취재파일] '버터떡' 열풍 확산…소상공인 &quot;유행 아닌 절박한 생존전략... ■ 두쫀쿠 후발주자 '버터떡'…디저트 초단기 유행 가속화 두바이쫀득쿠키(두쫀쿠)에 이어 '버터떡'이 새로운 디저트 트렌드로 떠오르고 있다. 유통업계에 따르면 버터떡은 중국 상하이에서 시작된 디저트로, SNS를...", "platform": "네이버 뉴스", "date": "2026-03-17"}], "만들기": [{"text": "논산딸기축제 성황리 폐막…나흘간 67만명 방문, 딸기 150t 판매 성심당의 딸기소보로, 딸기모찌, 딸기두쫀쿠 등 다양한 먹거리를 내세운 디저트 부스 역시 완판 행진을 이어갔다. 어린이 상상마당과 자연 놀이 체험 마당, 회전익기(헬기) 체험, 딸기 무드등 만들기, 딸기 모종 심기 등...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "순천만잡월드 카페테리아 오픈 개장일인 28일에는 방문객을 위한 특별 행사로 '매직쇼', 아이와 부모가 함께하는 '두쫀쿠 만들기' 원데이클래스 등이 진행될 예정이다. 개장 기념으로 다음 달 4일까지 카페를 방문하는 모든 고객에게 '아메리카노 50% 할인...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 67만 인파...판매 15억 돌파 '역대급 흥행' 특히 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 다양한 딸기 디저트 부스가 연일 완판 행진을 이어가며 높은 인기를 실감케 했다. 논산딸기축제 체험 프로그램인 딸기잼 만들기에 참여한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "대전 동구 두쫀쿠 만들기 체험 29일 대전 동구 우송정보대학에서 열린 ‘두쫀쿠 만들기 체험 행사’에 박희조 동구청장이 다자녀 맞벌이부부와 함께 참여해 제과제빵 실습을 하고 있다. (대전 동구 제공. 재판매 및 DB금지) 2026.3.29/뉴스1", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "대전 동구 두쫀쿠 만들기 체험 29일 대전 동구 우송정보대학에서 열린 ‘두쫀쿠 만들기 체험 행사’에 박희조 동구청장이 다자녀 맞벌이부부와 함께 참여해 제과제빵 실습을 하고 있다. (대전 동구 제공. 재판매 및 DB금지) 2026.3.29/뉴스1", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "대전 동구 두쫀쿠 만들기 체험 29일 대전 동구 우송정보대학에서 열린 ‘두쫀쿠 만들기 체험 행사’에 박희조 동구청장이 다자녀 맞벌이부부와 함께 참여해 제과제빵 실습을 하고 있다. (대전 동구 제공. 재판매 및 DB금지) 2026.3.29/뉴스1", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "대전 동구 두쫀쿠 만들기 체험 29일 대전 동구 우송정보대학에서 열린 ‘두쫀쿠 만들기 체험 행사’에 박희조 동구청장이 다자녀 맞벌이부부와 함께 참여해 제과제빵 실습을 하고 있다. (대전 동구 제공. 재판매 및 DB금지) 2026.3.29/뉴스1", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "대전 동구 두쫀쿠 만들기 체험 29일 대전 동구 우송정보대학에서 열린 ‘두쫀쿠 만들기 체험 행사’에 박희조 동구청장이 다자녀 맞벌이부부와 함께 참여해 제과제빵 실습을 하고 있다. (대전 동구 제공. 재판매 및 DB금지) 2026.3.29/뉴스1", "platform": "네이버 뉴스", "date": "2026-03-29"}], "경쟁": [{"text": "스타벅스도 뛰어든 '버터떡' 전쟁…유행은 짧고 경쟁은 치열 '두쫀쿠(두바이쫀득쿠키)'에 이어 버터떡 등 SNS 인기 디저트가 빠르게 변화하는 가운데 카페 업계가 관련... 앞서 '두쫀쿠'의 인기에 업계에서 관련 제품을 앞다퉈 출시한 데 이어 버터떡에 대한 소비자의 관심이 커지자...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘치킨마요 23년’이 증명…짧아진 유행 속 장수 메뉴 경쟁력 ‘두바이 쫀득 쿠키(두쫀쿠)’ 열풍이 채 가시기도 전에 방송인 강호동의 ‘봄동 비빔밥’ 챌린지가 화제를 모았고 이어 중국식 디저트 ‘버터떡’이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "피스타치오 열풍 확산…식품업계 '두쫀쿠' 경쟁 본격화 지난해 '두바이 초콜릿'과 '두쫀쿠(두바이 쫀득 쿠키)' 등의 인기에 힘입어 피스타치오를 활용한 제품이... 두바이초콜릿, 두쫀쿠 등 최신 트렌드의 핵심 재료 '피스타치오'에 집중해 해태만의 두바이 스타일로 재해석한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "'두쫀쿠' 유행에 소상공인 시장 흔드는 대기업...컨테이너 매입에 현금... 최근 '두쫀쿠'(두바이쫀득쿠키) 열풍이 이어지면서 소상공인과 대기업 간의 경쟁이 치열해지고 있다. 지난 2월 2일 더쎈뉴스 유튜브 채널에는 '대기업도 만드는 두쫀쿠 제2의 탕후루 될까?!'라는 제목의 영상이 업로드...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "식감이 뜬다…디저트·외식 ‘텍스처 경쟁’ 본격화 지난해 SNS를 중심으로 확산된 ‘두쫀쿠’를 시작으로 ‘얼려 먹는 젤리’, ‘뿌슐랭’, ‘더 크리스피’ 등... ◇ 바삭함의 시대… 두쫀쿠 이후에도 이어지는 카다이프 인기 프리미엄 디저트 브랜드 노티드(Knotted)는...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "'10만원짜리 5000원'…&quot;이게 된다?&quot; 업계 술렁 한 구매자는 &quot;두쫀쿠(두바이 쫀득 쿠키)가 7000원이 넘는데 다이소 플리스는 단돈 5000원&quot;이라며 다이소의 초저가 전략에 만족감을 드러냈다. 뷰티 시장에 영향력을 키운 다이소는 패션 부문에서도 가격 경쟁력뿐만...", "platform": "네이버 뉴스", "date": "2026-03-26"}, {"text": "[신상] 식품·외식업계, 봄 신제품 경쟁 본격화···발효빵부터 치밥·... 크라운제과는 SNS에서 화제를 모은 '두쫀쿠' 트렌드를 반영해 '두바이스타일 쵸코하임'을 한정 출시했다. 피스타치오 크림을 채운 웨하스로 두바이 디저트 감성을 구현했으며, 55만개 한정 판매로 희소성을 더했다. 동원F...", "platform": "네이버 뉴스", "date": "2026-03-24"}, {"text": "&quot;두쫀쿠 다음 대란템&quot; 세븐일레븐, 버터떡 3종 출시 세븐일레븐이 사회관계망서비스(SNS)를 중심으로 확산한 ‘버터떡’ 디저트를 편의점 상품으로 선보이며 디저트 경쟁력을 강화한다. 세븐일레븐이 선보이는 버터떡 관련 상품의 모습 (사진=세븐일레븐) 세븐일레븐은...", "platform": "네이버 뉴스", "date": "2026-03-22"}], "테라리움": [{"text": "워너원 재결합 1달도 안 남았다더니…몰라보게 홀쭉해진 김재환, 전역 ... 이윽고 테라리움 재료인 흙이 초콜릿 같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다며 문득문득 초콜릿을 그리워했다. 김재환은 디테일한 작업을 거쳐 풍성해진 테라리움 속에 기타를 치는 수달...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "워너원 김재환 &quot;흙이 초콜릿 같아&quot;…다이어트 중 웃픈 고백 김재환은 자신의 유튜브 채널 '김재환'에 지난 28일 '두쫀쿠, 석기시대.. 초콜릿 마트 방문? '흙의 정원'에 가다... 테라리움은 두쫀쿠가 연상된다고 표현해 웃음을 안겼다. 어느새 디테일한 작업을 거쳐 풍성해진 테라리움이...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "워너원 김재환 &quot;다이어트 중 모든 게 초콜릿으로 보여&quot; 이날 김재환은 &quot;요즘 다이어트를 하고 있는 중&quot;이라고 근황을 전하며 테라리움 재료인 흙이 초콜릿 같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다고 해 웃음을 자아냈다. 김재환은 디테일한 작업을...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "“흙이 초콜릿으로 보여”…김재환, 다이어트 중 ‘테라리움’ 도전기 현재 다이어트 중이라고 밝힌 그는 테라리움 재료인 흙을 보며 “전부 초콜릿 같다”라고 말하는가 하면, 완성되어가는 정원을 보며 꾸덕한 쿠키인 ‘두쫀쿠’가 연상된다며 입맛을 다시는 등 배고픔이 낳은 유쾌한...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "워너원 김재환, 요가 이어 테라리움 꾸미기 도전! 취향으로 채운 힐링 ... 이윽고 테라리움 재료인 흙이 초콜릿같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다며 문득문득 초콜릿을 그리워했다. 김재환은 디테일한 작업을 거쳐 풍성해진 테라리움 속에 기타를 치는 수달...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "박지훈도 놀라겠어‥전역 후 살 뺀 워너원 김재환, 얼굴 반쪽 됐네 이윽고 테라리움 재료인 흙이 초콜릿같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다며 문득문득 초콜릿을 그리워했다. 김재환은 디테일한 작업을 거쳐 풍성해진 테라리움 속에 기타를 치는 수달...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "워너원 김재환 “흙 만지니 안정감 찾아” 이윽고 테라리움 재료인 흙이 초콜릿같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다며 문득문득 초콜릿을 그리워했다. 김재환은 디테일한 작업을 거쳐 풍성해진 테라리움 속에 기타를 치는 수달...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "‘만기 전역’ 김재환의 차분한 휴식…테라리 만들기 도전 테라리움의 재료인 흙을 보며 “초콜릿 같다”고 입맛을 다시는가 하면, 이끼와 어우러진 완성형 테라리움을 보고는 초코 쿠키의 일종인 ‘두쫀쿠’가 연상된다며 초콜릿을 향한 애틋한 그리움을 드러내 웃음을...", "platform": "네이버 뉴스", "date": "2026-03-29"}], "열풍": [{"text": "[푸드 트렌드] GS더프레시, '조선호텔 김치' 첫 슈퍼마켓 전용 상품 출시... '두바이 쫀득 쿠키(두쫀쿠)' 열풍이 채 가시기도 전에 방송인 강호동의 '봄동 비빔밥' 챌린지가 화제를 모았고 이어 중국식 디저트 '버터떡'이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이 빠르게...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한국선 남아도는데 日선 뒤늦게 열풍…도둑까지 노린 '두쫀쿠' 한국의 '두바이 쫀득쿠키'(두쫀쿠)가 일본에서도 인기를 끌고 있는 가운데 일본의 한 무인 판매점에서 두쫀쿠를 노린 절도 사건이 발생해 현지 경찰이 수사에 나섰다. 30일 일본 매체 후지뉴스네트워크(FNN)는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘치킨마요 23년’이 증명…짧아진 유행 속 장수 메뉴 경쟁력 ‘두바이 쫀득 쿠키(두쫀쿠)’ 열풍이 채 가시기도 전에 방송인 강호동의 ‘봄동 비빔밥’ 챌린지가 화제를 모았고 이어 중국식 디저트 ‘버터떡’이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "피스타치오 열풍 확산…식품업계 '두쫀쿠' 경쟁 본격화 지난해 '두바이 초콜릿'과 '두쫀쿠(두바이 쫀득 쿠키)' 등의 인기에 힘입어 피스타치오를 활용한 제품이... 두바이초콜릿, 두쫀쿠 등 최신 트렌드의 핵심 재료 '피스타치오'에 집중해 해태만의 두바이 스타일로 재해석한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[현장의 시선] 대구 자영업, 장사의 방식이 생사를 가른다 최근 열풍이 일었던 '두쫀쿠'나 '버터떡' 같은 인기 디저트만 해도 SNS를 통해 유행이 형성되고 빠르게 확산된 뒤 식는 데까지 길어야 수개월에 불과한 짧은 사이클을 보인다. 초기에는 소규모 매장이 주도하지만 대중적인...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "보릿고개 갇힌 자영업자…대출·연체율 늘고 이익률 하락 쿠키(두쫀쿠) 열풍 등에도  여전히 보릿고개를 걷고 있다. /연합뉴스 | 서울=한스경제 이성노 기자 | 자영업자가 정부의 민생회복 소비쿠폰 지급, 두바이 쫀득 쿠키(두쫀쿠) 열풍 속에서도  여전히 보릿고개를 걷고...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "‘두쫀쿠’ 가고 ‘버터떡’…반짝 유행 뒤 ‘이곳’ 관절은 비명[일터... ‘두바이 쫀득 쿠키(두쫀쿠)’ 열풍이 채 가시기도 전에 버터떡이 새로운 디저트 트렌드로 떠올랐다.... 두쫀쿠가 버터떡, 얼먹젤리로 이어지듯, 유행은 끊임없이 새로운 얼굴로 찾아온다. 잠시 왔다 가는 유행과 달리...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "17일 만에 식어버린 두쫀쿠 열풍... 다음 대세는 떡? 독자 제공 소셜미디어를 뜨겁게 달궜던 두바이쫀득쿠키(이하 두쫀쿠) 열풍이 빠르게 잦아들면서 다음 유행... 한때 간식 신드롬으로 불렸던 두쫀쿠는 판매 매장마다 개점 전 대기 줄이 형성될 정도로 높은 인기를 끌었다....", "platform": "네이버 뉴스", "date": "2026-03-28"}], "체험": [{"text": "K-논산딸기, 세계딸기산업수도 논산 위상 높였다 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 역대급 흥행…&quot;딸기엑스포 성공 보인다&quot; 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기) 체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 성황리 폐막…나흘간 67만명 방문, 딸기 150t 판매 성심당의 딸기소보로, 딸기모찌, 딸기두쫀쿠 등 다양한 먹거리를 내세운 디저트 부스 역시 완판 행진을 이어갔다. 어린이 상상마당과 자연 놀이 체험 마당, 회전익기(헬기) 체험, 딸기 무드등 만들기, 딸기 모종 심기 등...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 70만명 방문…15억2천만원 판매고 딸기 판매 부스뿐 아니라 성심당의 '딸기소보로'·'딸기모찌'·'딸기두쫀쿠' 등 디저트 부스 역시 연일 판매를 이어갔다. 어린이 상상마당과 자연놀이 체험마당·회전익기(헬기)체험·육군병장 액세서리 체험·딸기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 대박, 흥행몰이 이젠 지역 넘어 세계로 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 '67만 명 운집' 역대급 흥행 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제, 방문객 67만명...판매금액 15억 2000만 원 사진=논산시 제공 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 67만 인파...판매 15억 돌파 '역대급 흥행' 특히 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 다양한 딸기 디저트 부스가 연일 완판 행진을 이어가며 높은 인기를 실감케 했다. 논산딸기축제 체험 프로그램인 딸기잼 만들기에 참여한...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "트렌드": [{"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[푸드 트렌드] GS더프레시, '조선호텔 김치' 첫 슈퍼마켓 전용 상품 출시... '두바이 쫀득 쿠키(두쫀쿠)' 열풍이 채 가시기도 전에 방송인 강호동의 '봄동 비빔밥' 챌린지가 화제를 모았고 이어 중국식 디저트 '버터떡'이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이 빠르게...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“스테디셀러가 비법…생식빵에 진정성 담아” 김만기 본아이에프 이지 브랜드 실장 두쫀쿠 등 트렌드 대신 ‘생식빵’ 집중 AOP 버터·동물성 크림, 재료... 두바이쫀득쿠키(두쫀쿠)처럼 빠르게 변하는 디저트 트렌드를 따라가기보다, 꾸준히 소비되는 메뉴로 장기적인...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘치킨마요 23년’이 증명…짧아진 유행 속 장수 메뉴 경쟁력 ‘두바이 쫀득 쿠키(두쫀쿠)’ 열풍이 채 가시기도 전에 방송인 강호동의 ‘봄동 비빔밥’ 챌린지가 화제를 모았고 이어 중국식 디저트 ‘버터떡’이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "피스타치오 열풍 확산…식품업계 '두쫀쿠' 경쟁 본격화 지난해 '두바이 초콜릿'과 '두쫀쿠(두바이 쫀득 쿠키)' 등의 인기에 힘입어 피스타치오를 활용한 제품이... 두바이초콜릿, 두쫀쿠 등 최신 트렌드의 핵심 재료 '피스타치오'에 집중해 해태만의 두바이 스타일로 재해석한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "&quot;기 받으러&quot; 관악산 오픈런 정상엔 '인증샷' 긴 대기줄 온라인상에서는 '두쫀쿠'(두바이 쫀득 쿠키)에 이어 '관쫀쿠'(관악산 인증)라는 표현이 등장할 정도다. 구글 트렌드에 따르면 이달 '관악산' 검색 관심도는 최근 5년 내 최고치를 기록했다. 1년 새 약 2.5배 수준으로...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“운이 안 풀릴 때 가보세요”…유명 역술가 한마디에 2030 '오픈런' 난리... 온라인상에서는 ‘두쫀쿠(두바이 쫀득 쿠키)’를 본뜬 ‘관쫀쿠(관악산 인증)’라는 신조어가 등장할 만큼 그 열기가 뜨겁다. 구글 트렌드 분석 결과, 이달 관악산에 대한 검색 관심도는 최근 5년 내 최고치를 경신했으며...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "&quot;이제는 스테디셀러 됐어요&quot; '상시 판매'로 자리 잡은 '말차맛' 구글 검색 트렌드를 지표로 확인할 수 있는 '구글 트렌드'를 통해 말차·두쫀쿠(두바이 쫀득 쿠키)·버터떡 3가지 키워드의 검색 동향을 살펴보니, '두쫀쿠'는 지난해 12월부터 올해 1월까지 높은 관심을 받고 금세 화제성이...", "platform": "네이버 뉴스", "date": "2026-03-29"}], "인기": [{"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한국선 남아도는데 日선 뒤늦게 열풍…도둑까지 노린 '두쫀쿠' 한국의 '두바이 쫀득쿠키'(두쫀쿠)가 일본에서도 인기를 끌고 있는 가운데 일본의 한 무인 판매점에서 두쫀쿠를 노린 절도 사건이 발생해 현지 경찰이 수사에 나섰다. 30일 일본 매체 후지뉴스네트워크(FNN)는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스타벅스도 뛰어든 '버터떡' 전쟁…유행은 짧고 경쟁은 치열 '두쫀쿠(두바이쫀득쿠키)'에 이어 버터떡 등 SNS 인기 디저트가 빠르게 변화하는 가운데 카페 업계가 관련... 앞서 '두쫀쿠'의 인기에 업계에서 관련 제품을 앞다퉈 출시한 데 이어 버터떡에 대한 소비자의 관심이 커지자...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 67만 인파...판매 15억 돌파 '역대급 흥행' 특히 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 다양한 딸기 디저트 부스가 연일 완판 행진을 이어가며 높은 인기를 실감케 했다. 논산딸기축제 체험 프로그램인 딸기잼 만들기에 참여한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "&lt;외식 프랜차이즈 생존 전략&gt; ‘히트 메뉴’서 답을 찾다 최근 분식·간식 시장에서는 ‘두쫀쿠’ 히트 이후 ‘버터떡’ 메뉴가 연이어 인기를 끌며 브랜드 성장을 견인한 사례가 주목받고 있다. 기존 떡볶이·분식 시장이 레드오션으로 평가받는 상황에서도, 버터와 떡이라는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "피스타치오 열풍 확산…식품업계 '두쫀쿠' 경쟁 본격화 지난해 '두바이 초콜릿'과 '두쫀쿠(두바이 쫀득 쿠키)' 등의 인기에 힘입어 피스타치오를 활용한 제품이... 두바이초콜릿, 두쫀쿠 등 최신 트렌드의 핵심 재료 '피스타치오'에 집중해 해태만의 두바이 스타일로 재해석한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[현장의 시선] 대구 자영업, 장사의 방식이 생사를 가른다 최근 열풍이 일었던 '두쫀쿠'나 '버터떡' 같은 인기 디저트만 해도 SNS를 통해 유행이 형성되고 빠르게 확산된 뒤 식는 데까지 길어야 수개월에 불과한 짧은 사이클을 보인다. 초기에는 소규모 매장이 주도하지만 대중적인...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "&quot;67만 인파 몰렸다&quot;… 논산딸기축제, 대한민국 대표 축제로 '우뚝' 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스도 연일 완판 행진을 이어가며 큰 인기를 끌었다. 먹거리뿐 아니라 체험과 전시, 공연 프로그램도 흥행을 이끌었다....", "platform": "네이버 뉴스", "date": "2026-03-29"}], "유행": [{"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[푸드 트렌드] GS더프레시, '조선호텔 김치' 첫 슈퍼마켓 전용 상품 출시... '두바이 쫀득 쿠키(두쫀쿠)' 열풍이 채 가시기도 전에 방송인 강호동의 '봄동 비빔밥' 챌린지가 화제를 모았고 이어 중국식 디저트 '버터떡'이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이 빠르게...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스타벅스도 뛰어든 '버터떡' 전쟁…유행은 짧고 경쟁은 치열 '두쫀쿠(두바이쫀득쿠키)'에 이어 버터떡 등 SNS 인기 디저트가 빠르게 변화하는 가운데 카페 업계가 관련... 앞서 '두쫀쿠'의 인기에 업계에서 관련 제품을 앞다퉈 출시한 데 이어 버터떡에 대한 소비자의 관심이 커지자...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[조 기자의 잇템 췍] 유행 따라 먹어본 GS25 버터떡…재구매는 '글쎄' 요즘 디저트판에 '두쫀쿠'에 이어 또 하나의 유행 조짐이 보인다. 바로 '버터떡'이다. 중국 상하이에서 건너온 이색 간식으로, 찹쌀분말에 버터와 우유를 넣어 구운 퓨전 떡이다. 가격도 기존 두쫀쿠 대비 절반 수준이라...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "중국 상하이에서 건너온 버터떡...불거진 '억지 유행' 해명합니다. 최근 SNS에서 '상하이 버터떡'이 두쫀쿠 다음 디저트로 유행입니다. 고소한 버터 풍미와 쫀득한 식감이 특징인 이 간식은 입소문을 타며 빠르게 확산되고 있습니다. 직접 맛본 사람들의 긍정적인 반응이 이어지는 가운데...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "가격만 올려놓고… 두쫀쿠, 봄동, 버터떡 '짧은 유행' 씁쓸한 뒷맛 버터떡 전엔 봄동비빔밥이, 그 전엔 두바이쫀득쿠키(두쫀쿠)가 그랬다. 이를 어떻게 해석해야 할까. '유행 먹거리'가 남긴 씁쓸함의 원인을 취재했다. 탕후루, 두바이쫀득쿠키(두쫀쿠), 봄동비빔밥…. 유행의 바통은...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘치킨마요 23년’이 증명…짧아진 유행 속 장수 메뉴 경쟁력 ‘두바이 쫀득 쿠키(두쫀쿠)’ 열풍이 채 가시기도 전에 방송인 강호동의 ‘봄동 비빔밥’ 챌린지가 화제를 모았고 이어 중국식 디저트 ‘버터떡’이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“우리가 등골브레이커라고요?” 캥들의 ‘그림자 노동’ 계산기 두드려... 유행하는 ‘두쫀쿠’ 같은 핫템도 제가 사다 드려요. 이런 소소한 일상을 챙기는 게 진짜 효도 아닌가요. (돌캥) 다들 결혼 안 하고 부모 등골 빼먹는다고 하는데 사실 결혼하면 ‘황혼육아’까지 부모님 몫이잖아요. 그건...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "딸기축제": [{"text": "논산딸기축제 역대급 흥행…&quot;딸기엑스포 성공 보인다&quot; 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기) 체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 성황리 폐막…나흘간 67만명 방문, 딸기 150t 판매 성심당의 딸기소보로, 딸기모찌, 딸기두쫀쿠 등 다양한 먹거리를 내세운 디저트 부스 역시 완판 행진을 이어갔다. 어린이 상상마당과 자연 놀이 체험 마당, 회전익기(헬기) 체험, 딸기 무드등 만들기, 딸기 모종 심기 등...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 70만명 방문…15억2천만원 판매고 딸기 판매 부스뿐 아니라 성심당의 '딸기소보로'·'딸기모찌'·'딸기두쫀쿠' 등 디저트 부스 역시 연일 판매를 이어갔다. 어린이 상상마당과 자연놀이 체험마당·회전익기(헬기)체험·육군병장 액세서리 체험·딸기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 대박, 흥행몰이 이젠 지역 넘어 세계로 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 '67만 명 운집' 역대급 흥행 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제, 방문객 67만명...판매금액 15억 2000만 원 사진=논산시 제공 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 67만 인파...판매 15억 돌파 '역대급 흥행' 특히 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 다양한 딸기 디저트 부스가 연일 완판 행진을 이어가며 높은 인기를 실감케 했다. 논산딸기축제 체험 프로그램인 딸기잼 만들기에 참여한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제, 2027 논산세계딸기산업엑스포에서 만날 것을 기약... 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다고 전했다. 주체즉 발표 총 판매금액은 15억 2천만 원, 딸기를 구매하기위래 줄 선...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "봄동 비빔밥": [{"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[푸드 트렌드] GS더프레시, '조선호텔 김치' 첫 슈퍼마켓 전용 상품 출시... '두바이 쫀득 쿠키(두쫀쿠)' 열풍이 채 가시기도 전에 방송인 강호동의 '봄동 비빔밥' 챌린지가 화제를 모았고 이어 중국식 디저트 '버터떡'이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이 빠르게...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "배우 문상민과 함께한 '폴꾸zip' 공개! | 마리끌레르 코리아 두쫀쿠, 봄동 비빔밥, 버터떡 그다음은 무조건 문상민이겠지! 국민 사위, 지독하게 얽히고 싶은 남자, 할머니의 첫사랑 상 등 수많은 수식어로 불리는 배우 문상민과 함께한 &lt;폴꾸zip&gt;을 공개합니다. 영화 &lt;파반느&gt;의 보드씬...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘치킨마요 23년’이 증명…짧아진 유행 속 장수 메뉴 경쟁력 ‘두바이 쫀득 쿠키(두쫀쿠)’ 열풍이 채 가시기도 전에 방송인 강호동의 ‘봄동 비빔밥’ 챌린지가 화제를 모았고 이어 중국식 디저트 ‘버터떡’이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[영상] 대구·경북 1타 요리 전문가가 알려주는 요즘 대세 '봄동 비빔밥... 최근 SNS를 강타했던 달고 자극적인 '두쫀쿠' 유행의 바통을 이어받아, 제철 식재료를 활용한 건강한 유행인 '봄동 비빔밥'이 새로운 대세로 떠오르고 있다. '착한미녀요리연구가'로 대구·경북지역에서 잘 알려진 설다민...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "두쫀쿠부터 창억떡까지 '반짝 유행' 고작 15일…소비자 피로감도 이 씨는 1월엔 두바이쫀득쿠키(두쫀쿠)를, 3월 초엔 버터떡을 먹기 위해 동네 카페에 '오픈런'하기도 했다. 이... 지난해 말 유행했던 두쫀쿠부터 이후 유행한 봄동 비빔밥, 버터떡, 창억떡까지 다양한 먹거리들이 SNS...", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "[청년 D집다] 농부와 도시 소비자들이 연결되면 두쫀쿠, 봄동 비빔밥이 유행이더니 벌써 다음으로 넘어간다. 사람들이 즐기는 음식 유행은 엄청난 속도로 몰려왔다가 사라지곤 한다. 그 유행을 즐기는 사람들은 우리가 먹는 모든 것이 농사와 연결돼 있다는 것을...", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "89세 김영옥도 먹은 ‘봄동 비빔밥’…아이린 유행 몰라 “중꺾마 진짜... 3월 25일 채널 '김영옥'에는 '두쫀쿠, 봄동비빔밥 다음은 무조건 아(이린)x할(머니)'라는 제목의 영상이 올랐다.... 대화 중 김영옥은 탕후루, 두쫀쿠를 먹어봤다고 해 아이린을 놀라게 했다. 다만 아이린은 &quot;봄동 비빔밥? 어제...", "platform": "네이버 뉴스", "date": "2026-03-26"}], "완판": [{"text": "K-논산딸기, 세계딸기산업수도 논산 위상 높였다 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 역대급 흥행…&quot;딸기엑스포 성공 보인다&quot; 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기) 체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 성황리 폐막…나흘간 67만명 방문, 딸기 150t 판매 성심당의 딸기소보로, 딸기모찌, 딸기두쫀쿠 등 다양한 먹거리를 내세운 디저트 부스 역시 완판 행진을 이어갔다. 어린이 상상마당과 자연 놀이 체험 마당, 회전익기(헬기) 체험, 딸기 무드등 만들기, 딸기 모종 심기 등...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 대박, 흥행몰이 이젠 지역 넘어 세계로 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 '67만 명 운집' 역대급 흥행 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제, 방문객 67만명...판매금액 15억 2000만 원 사진=논산시 제공 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 67만 인파...판매 15억 돌파 '역대급 흥행' 특히 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 다양한 딸기 디저트 부스가 연일 완판 행진을 이어가며 높은 인기를 실감케 했다. 논산딸기축제 체험 프로그램인 딸기잼 만들기에 참여한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제, 2027 논산세계딸기산업엑스포에서 만날 것을 기약... 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다고 전했다. 주체즉 발표 총 판매금액은 15억 2천만 원, 딸기를 구매하기위래 줄 선...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "관쫀쿠": [{"text": "&quot;기 받으러&quot; 관악산 오픈런 정상엔 '인증샷' 긴 대기줄 온라인상에서는 '두쫀쿠'(두바이 쫀득 쿠키)에 이어 '관쫀쿠'(관악산 인증)라는 표현이 등장할 정도다. 구글 트렌드에 따르면 이달 '관악산' 검색 관심도는 최근 5년 내 최고치를 기록했다. 1년 새 약 2.5배 수준으로...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“운이 안 풀릴 때 가보세요”…유명 역술가 한마디에 2030 '오픈런' 난리... 온라인상에서는 ‘두쫀쿠(두바이 쫀득 쿠키)’를 본뜬 ‘관쫀쿠(관악산 인증)’라는 신조어가 등장할 만큼 그 열기가 뜨겁다. 구글 트렌드 분석 결과, 이달 관악산에 대한 검색 관심도는 최근 5년 내 최고치를 경신했으며...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "&quot;운 풀린다&quot; 2030 강남 대신 몰려가더니...&quot;한국서 뜬대&quot; 외국인도 K등산 온라인상에서는 '두쫀쿠(두바이 쫀득 쿠키)'에 이어 '관쫀쿠(관악산 인증)'라는 표현이 등장할 정도다. 구글 트렌드에 따르면 이달 '관악산' 검색 관심도는 최근 5년 내 최고치를 기록했다. 1년 사이 약 2.5배 수준으로...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "&quot;기 받으러&quot; 관악산 오픈런 정상엔 '인증샷' 긴 대기줄 온라인상에서는 '두쫀쿠'(두바이 쫀득 쿠키)에 이어 '관쫀쿠'(관악산 인증)라는 표현이 등장할 정도다. 구글 트렌드에 따르면 이달 '관악산' 검색 관심도는 최근 5년 내 최고치를 기록했다. 1년 새 약 2.5배 수준으로...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“운이 안 풀릴 때 가보세요”…유명 역술가 한마디에 2030 '오픈런' 난리... 최근 2030 세대를 중심으로 관악산 등산이 하나의 트렌드로 자리 잡고 있다. 온라인상에서는 ‘두쫀쿠(두바이 쫀득 쿠키)’를 본뜬 ‘관쫀쿠(관악산 인증)’라는 신조어가 등장할 만큼 그 열기가 뜨겁다. 구글 트렌드 분석...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "&quot;운 풀린다&quot; 2030 강남 대신 몰려가더니...&quot;한국서 뜬대&quot; 외국인도 K등산 온라인상에서는 '두쫀쿠(두바이 쫀득 쿠키)'에 이어 '관쫀쿠(관악산 인증)'라는 표현이 등장할 정도다. 구글 트렌드에 따르면 이달 '관악산' 검색 관심도는 최근 5년 내 최고치를 기록했다. 1년 사이 약 2.5배 수준으로...", "platform": "네이버 뉴스", "date": "2026-03-29"}], "야노시호": [{"text": "'추성훈♥' 야노시호, 둘째 유산했다…&quot;내 잘못인 것 같아, 시험관 포기... 뿐만 아니라 촬영 당시 상당한 가격을 자랑한 두쫀쿠(두바이 쫀득 쿠키)를 수십 개 사 오기도. 영상통화로 이를 본 야노시호 딸 사랑이조차 “오 마이 갓”을 외치며 놀라 웃음을 자아냈다. 이와 함께 아유미의 NEW 하우스가...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "야노시호 “40살에 유산, 충격에 둘째 생각 멈춰”(‘편스토랑’) 2022년 2살 연상 사업가와 결혼해 19개월 딸 세아를 키우고 있는 아유미는 오랜만에 만난 야노시호를 반겼고, 야노시호는 두쫀쿠(두바이 쫀득 쿠키)와 명품 립스틱, 아기 원피스를 선물했다. 이와 함께 아유미의 집이...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "야노시호, 유산 아픔 최초 고백 “내 잘못인 것 같더라” (편스토랑) 뿐만 아니라 촬영 당시 상당한 가격을 자랑한 두쫀쿠(두바이 쫀득 쿠키)를 수십 개 사 오기도. 영상통화로 이를 본 야노시호 딸 사랑이조차 “오 마이 갓”을 외치며 놀라 웃음을 자아냈다. 이와 함께 아유미의 NEW...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "'편스토랑' 야노시호 &quot;40세때 유산해 죄책감…둘째 낳을 생각 멈췄다&quot;[T... 뿐만 아니라 촬영 당시 상당한 가격을 자랑한 두쫀쿠(두바이 쫀득 쿠키)를 수십 개 사 오기도. 영상통화로 이를 본 야노시호 딸 사랑이조차 &quot;오 마이 갓&quot;을 외치며 놀라 웃음을 자아냈다. 이와 함께 아유미의 뉴 하우스가...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "야노시호 &quot;40살에 임신, 결국 유산…충격에 둘째 포기&quot;(편스토랑) 뿐만 아니라 촬영 당시 상당한 가격을 자랑한 두쫀쿠(두바이 쫀득 쿠키)를 수십 개 사 오기도. 영상통화로 이를 본 야노시호 딸 사랑이조차 &quot;오 마이 갓&quot;을 외치며 놀라 웃음을 자아냈다. 이와 함께 아유미의 NEW 하우스가...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "야노시호♥추성훈, 사실 둘째 있었다…유산 고백에 눈물 뿐만 아니라 촬영 당시 상당한 가격을 자랑한 두쫀쿠(두바이 쫀득 쿠키)를 수십 개 사 오기도. 영상통화로 이를 본 야노시호 딸 사랑이조차 “오 마이 갓”을 외치며 놀라 웃음을 자아냈다. 이와 함께 아유미의 NEW...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "야노시호 &quot;40세에 둘째 임신했지만 유산, 내 잘못 같았다&quot;... 고백 뿐만 아니라 촬영 당시 상당한 가격을 자랑한 두쫀쿠(두바이 쫀득 쿠키)를 수십 개 사 오는 '통 큰' 면모로 이목을 집중시켰다. 이와 함께 '50억 도쿄 집주인' 야노시호도 놀란 아유미의 새 집도 공개됐다. &quot;진짜 크다&quot;라고...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "추사랑 母 야노시호 “40살에 둘째 임신했지만…” 가슴아픈 유산 고백... 뿐만 아니라 촬영 당시 상당한 가격을 자랑한 두쫀쿠(두바이 쫀득 쿠키)를 수십 개 사 오기도. 영상통화로 이를 본 야노시호 딸 사랑이조차 “오 마이 갓”을 외치며 놀라 웃음을 자아냈다. 이와 함께 아유미의NEW 하우스가...", "platform": "네이버 뉴스", "date": "2026-03-28"}], "성심당": [{"text": "K-논산딸기, 세계딸기산업수도 논산 위상 높였다 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 역대급 흥행…&quot;딸기엑스포 성공 보인다&quot; 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기) 체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 성황리 폐막…나흘간 67만명 방문, 딸기 150t 판매 성심당의 딸기소보로, 딸기모찌, 딸기두쫀쿠 등 다양한 먹거리를 내세운 디저트 부스 역시 완판 행진을 이어갔다. 어린이 상상마당과 자연 놀이 체험 마당, 회전익기(헬기) 체험, 딸기 무드등 만들기, 딸기 모종 심기 등...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 70만명 방문…15억2천만원 판매고 딸기 판매 부스뿐 아니라 성심당의 '딸기소보로'·'딸기모찌'·'딸기두쫀쿠' 등 디저트 부스 역시 연일 판매를 이어갔다. 어린이 상상마당과 자연놀이 체험마당·회전익기(헬기)체험·육군병장 액세서리 체험·딸기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 대박, 흥행몰이 이젠 지역 넘어 세계로 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 '67만 명 운집' 역대급 흥행 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제, 방문객 67만명...판매금액 15억 2000만 원 사진=논산시 제공 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "K-논산딸기로 세계딸기산업수도 논산 위상 높였다 지난 26일 막을 올린 축제는 개막 첫날부터 평일이라는 점이 무색할 만큼 전국 각지에서 몰려든 방문객들로 발 디딜 틈 없이 붐비면서 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "보릿고개": [{"text": "보릿고개 갇힌 자영업자…대출·연체율 늘고 이익률 하락 쿠키(두쫀쿠) 열풍 등에도  여전히 보릿고개를 걷고 있다. /연합뉴스 | 서울=한스경제 이성노 기자 | 자영업자가 정부의 민생회복 소비쿠폰 지급, 두바이 쫀득 쿠키(두쫀쿠) 열풍 속에서도  여전히 보릿고개를 걷고...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "보릿고개 갇힌 자영업자…대출·연체율 늘고 이익률 하락 자영업자가 정부의 민생회복 소비쿠폰 지급, 두바이 쫀득 쿠키(두쫀쿠) 열풍 등에도  여전히 보릿고개를... 강예원 한국신용데이터 데이터 총괄은 &quot;지난해 4분기는 연말 및 신규 소비 트렌드가 외식업 전반의...", "platform": "네이버 뉴스", "date": "2026-03-29"}], "논산딸기축제": [{"text": "논산딸기축제 역대급 흥행…&quot;딸기엑스포 성공 보인다&quot; 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기) 체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 성황리 폐막…나흘간 67만명 방문, 딸기 150t 판매 성심당의 딸기소보로, 딸기모찌, 딸기두쫀쿠 등 다양한 먹거리를 내세운 디저트 부스 역시 완판 행진을 이어갔다. 어린이 상상마당과 자연 놀이 체험 마당, 회전익기(헬기) 체험, 딸기 무드등 만들기, 딸기 모종 심기 등...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 70만명 방문…15억2천만원 판매고 딸기 판매 부스뿐 아니라 성심당의 '딸기소보로'·'딸기모찌'·'딸기두쫀쿠' 등 디저트 부스 역시 연일 판매를 이어갔다. 어린이 상상마당과 자연놀이 체험마당·회전익기(헬기)체험·육군병장 액세서리 체험·딸기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 대박, 흥행몰이 이젠 지역 넘어 세계로 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 '67만 명 운집' 역대급 흥행 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제, 방문객 67만명...판매금액 15억 2000만 원 사진=논산시 제공 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 67만 인파...판매 15억 돌파 '역대급 흥행' 특히 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 다양한 딸기 디저트 부스가 연일 완판 행진을 이어가며 높은 인기를 실감케 했다. 논산딸기축제 체험 프로그램인 딸기잼 만들기에 참여한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제, 2027 논산세계딸기산업엑스포에서 만날 것을 기약... 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다고 전했다. 주체즉 발표 총 판매금액은 15억 2천만 원, 딸기를 구매하기위래 줄 선...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "K-디저트": [{"text": "[이달의 인물] 강훈식, 총 92조 ‘방산·투자’부터 ‘중동 원유’까지... 두쫀쿠(두바이 쫀득 쿠키)와 한과를 먼저 챙겼다. 라마단 이프타르 만찬에 초대된 손님이 달콤한 후식을 직접 가져가는 것이 예의라는 말을 미리 들어둔 터였다. 두바이 이름이 들어가지만 엄연한 K-디저트인 두쫀쿠는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[단독] 지드래곤 호두과자+@...K-디저트 줄줄이 나온다 두쫀쿠, 버터떡 등 최근 개성만점 디저트가 유행하는 가운데 '데이지 밤 호두과자' 역시 인기 대열에 동참한 상황. 오는 4월5일까지 서울 신세계백화점 강남점 팝업 스토어를 통해 판매되는데, 개시 첫날부터 구매...", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "K-푸드의 무한 진화…‘K-디저트’ 해외 판매량 증가세 식감의 '두쫀쿠(두바이 쫀득 쿠키)'와 '버터떡'(버터쫀득모찌) 등이 대표적이다. 일본에서는 딸기 케이크... 나타나 이베이재팬 큐텐재팬 2월 K-디저트 판매량 54%↑ “색다른 식감” 두쫀쿠·크로플·약과 등 상위권 차지", "platform": "네이버 뉴스", "date": "2026-03-26"}, {"text": "日 Z세대 사이 'K-디저트' 판매 증가 추세...크룽지·두쫀쿠 인기 인기 품목으로는 크루아상을 납작하게 눌러 구워 만든 '크룽지', 감자를 활용한 '감자빵', '두쫀쿠'류 제품 등이 꼽혔다. 한국에서 유행하는 메뉴와 카페 트렌드를 SNS와 유튜브 등을 통해 접하는 일본 젊은 소비자가...", "platform": "네이버 뉴스", "date": "2026-03-24"}, {"text": "옳곡 카페, 버터떡 출시 &quot;K-디저트 트렌드 반영&quot; 해당 매장은 '두쫀쿠'를 시작으로 기존 스프레드 제품을 활용한 '아쫀쿠', '땅쫀쿠' 등으로 쫀득쿠키 라인업을 확장하며 트렌드 변화에 대응해왔으며, 이어 최근에는 '버터떡' 메뉴를 새롭게 선보이며 메뉴 라인업을...", "platform": "네이버 뉴스", "date": "2026-03-20"}, {"text": "K-푸드의 무한 진화…‘K-디저트’ 해외 판매량 증가세 꼽히면서 트렌드 변화가 더욱 빠르게 나타난다. 무엇보다 일본은 예전부터 '디저트 천국'으로 불릴 정도로... 식감의 '두쫀쿠(두바이 쫀득 쿠키)'와 '버터떡'(버터쫀득모찌) 등이 대표적이다. 일본에서는 딸기 케이크...", "platform": "네이버 뉴스", "date": "2026-03-26"}, {"text": "日 Z세대 사이 'K-디저트' 판매 증가 추세...크룽지·두쫀쿠 인기 인기 품목으로는 크루아상을 납작하게 눌러 구워 만든 '크룽지', 감자를 활용한 '감자빵', '두쫀쿠'류 제품 등이 꼽혔다. 한국에서 유행하는 메뉴와 카페 트렌드를 SNS와 유튜브 등을 통해 접하는 일본 젊은 소비자가...", "platform": "네이버 뉴스", "date": "2026-03-24"}, {"text": "옳곡 카페, 버터떡 출시 &quot;K-디저트 트렌드 반영&quot; 해당 매장은 '두쫀쿠'를 시작으로 기존 스프레드 제품을 활용한 '아쫀쿠', '땅쫀쿠' 등으로 쫀득쿠키 라인업을 확장하며 트렌드 변화에 대응해왔으며, 이어 최근에는 '버터떡' 메뉴를 새롭게 선보이며 메뉴 라인업을...", "platform": "네이버 뉴스", "date": "2026-03-20"}], "흥행": [{"text": "논산딸기축제 역대급 흥행…&quot;딸기엑스포 성공 보인다&quot; 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기) 체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 대박, 흥행몰이 이젠 지역 넘어 세계로 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 '67만 명 운집' 역대급 흥행 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 67만 인파...판매 15억 돌파 '역대급 흥행' 특히 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 다양한 딸기 디저트 부스가 연일 완판 행진을 이어가며 높은 인기를 실감케 했다. 논산딸기축제 체험 프로그램인 딸기잼 만들기에 참여한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘K-딸기’의 힘, 논산 67만 인파…역대급 흥행 기록하며 폐막 유명 제과점 ‘성심당’과 협업한 딸기소보로를 비롯해 딸기모찌, 딸기 두쫀쿠 등 트렌디한 디저트 부스는 연일 완판 행진을 이어갔다. 또한 축제 대표 캐릭터인 ‘스윗벨과 삼총사’ 굿즈는 SNS상에서 입소문을 타며...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "67만명 다녀간 논산딸기축제 '흥행 대박' ... 딸기 150t 완판 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "&quot;67만 인파 몰렸다&quot;… 논산딸기축제, 대한민국 대표 축제로 '우뚝' 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스도 연일 완판 행진을 이어가며 큰 인기를 끌었다. 먹거리뿐 아니라 체험과 전시, 공연 프로그램도 흥행을 이끌었다....", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "논산딸기축제, 65만 명 몰리며 '역대급 흥행'…딸기 150t 완판 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 디저트 부스도 연일 완판을 기록했다. 어린이 상상마당과 자연놀이 체험, 회전익기(헬기) 체험, 딸기 무드등 만들기, 모종심기 등 체험·전시...", "platform": "네이버 뉴스", "date": "2026-03-29"}], "강남": [{"text": "강남, 독특한 인맥 관리 눈길…'공포 만화 거장' 이토 준지에 '그림 선물... 지난 25일 채널 '동네친구 강나미'에는 '이토 준지 선생님께 두쫀쿠의 매력을 알려드렸습니다'라는 제목의... 두쫀쿠까지 전달한 강남은 곧이어 커다란 액자를 들고 나타났다. 강남은 &quot;최근 제 채널에 일본인 분들이 많이...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "&quot;운 풀린다&quot; 2030 강남 대신 몰려가더니...&quot;한국서 뜬대&quot; 외국인도 K등산 온라인상에서는 '두쫀쿠(두바이 쫀득 쿠키)'에 이어 '관쫀쿠(관악산 인증)'라는 표현이 등장할 정도다. 구글 트렌드에 따르면 이달 '관악산' 검색 관심도는 최근 5년 내 최고치를 기록했다. 1년 사이 약 2.5배 수준으로...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "20kg 감량 강남 “‘이것’ 많이 먹어 3kg 다시 쪄”…뭐길래? 강남은 정성껏 준비한 과자, 컵라면, 김자반 등을 선물했고, 이어 연초 한국 디저트계를 휩쓴 '두쫀쿠(두바이 쫀득 쿠키)'를 꺼냈다. 이토 준지는 &quot;먹어본 적 있다. 아내와 딸이 직접 만들었다&quot;고 말해 두쫀쿠의 글로벌...", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "[단독] 지드래곤 호두과자+@...K-디저트 줄줄이 나온다 두쫀쿠, 버터떡 등 최근 개성만점 디저트가 유행하는 가운데 '데이지 밤 호두과자' 역시 인기 대열에 동참한 상황. 오는 4월5일까지 서울 신세계백화점 강남점 팝업 스토어를 통해 판매되는데, 개시 첫날부터 구매...", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "“살 찌고, 혈당 스파이크까지” 강남, ‘이것’ 먹고 3kg 쪘다는데? 그러면서 두쫀쿠를 많이 먹어 살이 찐 사실도 고백했다. 강남은 “요즘 이걸 너무 많이 먹었다”며 “그래서 3kg이 쪘다”고 했다. 20kg을 뺀 강남도 피하지 못한 음식인 두쫀쿠, 대체 왜 살찌기 쉬운 걸까? 열량이 높기...", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "이토 준지, 장원영 '토미에 닮은꼴' 인정… &quot;정말 좋아해&quot; 취향 고백 ('강... 방송인 강남이 운영하는 유튜브 채널 '동네친구 강나미'에서는 '이토 준지 선생님께 두쫀쿠의 매력을 알려드렸습니다 소용돌이처럼 빨려 들어가게 되'라는 제목의 영상이 올라왔다. 영상에서 MBC 예능 '나 혼자 산다' 촬영...", "platform": "네이버 뉴스", "date": "2026-03-26"}, {"text": "'日 거장' 이토 준지, 팬심 깜짝 고백…&quot;토미에=장원영 정말 닮아&quot; [RE:뷰... 25일 방송인 강남의 채널 '동네친구 강나미'에는 '이토 준지 선생님께 두쫀쿠의 매력을 알려드렸습니다... 이토 준지에게 한국 과자 및 라면 선물을 주고 두쫀쿠도 함께 먹어본 강남은 이토 준지의 작품 중 가장 유명한...", "platform": "네이버 뉴스", "date": "2026-03-26"}, {"text": "이토 준지 “토미에=장원영 닮은꼴 인정…좋아한다” 25일 유튜브 채널 ‘동네친구 강나미’에는 ‘이토 준지 선생님께 두쫀쿠의 매력을 알려드렸습니다…’라는 제목의 영상이 공개됐다. 이날 영상에서 강남은 이토 준지에게 대표작 ‘토미에’와 닮은 인물로 장원영을...", "platform": "네이버 뉴스", "date": "2026-03-26"}], "두쫀쿠": [{"text": "K-논산딸기, 세계딸기산업수도 논산 위상 높였다 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[푸드 트렌드] GS더프레시, '조선호텔 김치' 첫 슈퍼마켓 전용 상품 출시... '두바이 쫀득 쿠키(두쫀쿠)' 열풍이 채 가시기도 전에 방송인 강호동의 '봄동 비빔밥' 챌린지가 화제를 모았고 이어 중국식 디저트 '버터떡'이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이 빠르게...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한국선 남아도는데 日선 뒤늦게 열풍…도둑까지 노린 '두쫀쿠' 한국의 '두바이 쫀득쿠키'(두쫀쿠)가 일본에서도 인기를 끌고 있는 가운데 일본의 한 무인 판매점에서 두쫀쿠를 노린 절도 사건이 발생해 현지 경찰이 수사에 나섰다. 30일 일본 매체 후지뉴스네트워크(FNN)는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 역대급 흥행…&quot;딸기엑스포 성공 보인다&quot; 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기) 체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 성황리 폐막…나흘간 67만명 방문, 딸기 150t 판매 성심당의 딸기소보로, 딸기모찌, 딸기두쫀쿠 등 다양한 먹거리를 내세운 디저트 부스 역시 완판 행진을 이어갔다. 어린이 상상마당과 자연 놀이 체험 마당, 회전익기(헬기) 체험, 딸기 무드등 만들기, 딸기 모종 심기 등...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "순천만잡월드 카페테리아 오픈 개장일인 28일에는 방문객을 위한 특별 행사로 '매직쇼', 아이와 부모가 함께하는 '두쫀쿠 만들기' 원데이클래스 등이 진행될 예정이다. 개장 기념으로 다음 달 4일까지 카페를 방문하는 모든 고객에게 '아메리카노 50% 할인...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스타벅스도 뛰어든 '버터떡' 전쟁…유행은 짧고 경쟁은 치열 '두쫀쿠(두바이쫀득쿠키)'에 이어 버터떡 등 SNS 인기 디저트가 빠르게 변화하는 가운데 카페 업계가 관련... 앞서 '두쫀쿠'의 인기에 업계에서 관련 제품을 앞다퉈 출시한 데 이어 버터떡에 대한 소비자의 관심이 커지자...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "검색량": [{"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[스타트 브리핑] 기뢰·모기 함대·미사일...호르무즈 위협하는 이란의... 유행이 최고점을 찍고 검색량이 절반으로 떨어지는 기간을 추산했더니 2020년 크로플은 163일,2023년 탕후루는 54일로 줄었고, 작년 두쫀쿠는 17일에 그쳤습니다. 자영업자들 사이에선 두쫀쿠 재료가 벌써 악성 재고가 됐다는...", "platform": "네이버 뉴스", "date": "2026-03-17"}, {"text": "[트렌드 '요즘'] 콜라도 라면도 없는 마트…가격보다 건강, '웰니스 소비... 선풍적 인기를 끌었던 '두쫀쿠'는 불과 17일 만에 검색량이 절반 수준으로 떨어졌는데, 높은 칼로리에 대한 부담도 영향을 미쳤다는 분석입니다. 이은희 / 인하대학교 소비자학과 교수 &quot;두쫀쿠 같은 경우 고칼로리에 대한...", "platform": "네이버 뉴스", "date": "2026-03-15"}, {"text": "[정래연의 요리조리] 두쫀쿠 지자마자 ‘버터떡’ 왔다 ‘두쫀쿠’(두바이쫀득쿠키)로 전국이 떠들썩하더니 뒤이어 봄동 비빔밥이 화제가 됐다. 봄동 검색량이... 저번 달은 두쫀쿠 이번 달은 버터떡? 2022년 약과·포켓몬빵을 시작으로 탕후루, 두바이초콜릿, 두쫀쿠...", "platform": "네이버 뉴스", "date": "2026-03-15"}, {"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다. 창억떡과 우베는 각각 이달 20일과 25일부터 검색량이 폭증했으나, 그 주기는 더 짧아질 것으로 보인다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "'반짝' 유행에 몸 사리는 제과업계…'한정판'으로 리스크 줄인다 최근에는 쫄깃한 구움과자인 '버터떡' 제품도 나오고 있지만 업계에서는 두쫀쿠보다 파급력이 약한 것으로 본다. 검색 트렌드를 알 수 있는 네이버 데이터랩에 따르면 25일 기준 두쫀쿠 검색량은 두 달 넘게 증가한 뒤...", "platform": "네이버 뉴스", "date": "2026-03-26"}, {"text": "'버터떡' 떠올라도… 식품업계는 여전히 '두바이' 열풍 실제로 구글 검색량 변화를 0~100 사이로 환산해 보여주는 구글트렌드에 따르면, '두쫀쿠' 검색량은 올해 1월 11일부터 18일까지 최고 수준(100)을 기록했고 이후 급격히 관심도가 떨어졌다. 최근 일주일(15~22일) 수치는 '17'로...", "platform": "네이버 뉴스", "date": "2026-03-23"}, {"text": "트렌드 앞서는 이디야…'애매한 포지션' 벗고 '디저트 맛집'으로 짧아진 디저트 유행 속 이디야 '선점 전략' 주목 17일 네이버 데이터랩 검색어트렌드 분석에 따르면 '두쫀쿠' 검색량은 지난 1월 10일 100(최다 검색량)을 기록하며 정점을 찍은 이후 2월 1일 19로 하락했고, 이달 들어 3~4...", "platform": "네이버 뉴스", "date": "2026-03-18"}], "미션": [{"text": "아이딧, 자컨 맛집이었네…미션은 실패 케미는 성공(날딧) 첫 번째 미션은 '얇은 피, 퍽퍽한 속의 두쫀쿠'와 '두꺼운 피, 촉촉한 속의 두쫀쿠' 중 하나를 선택하는 룰로, 멤버 전원의 선택이 일치하면 성공이다. 추유찬을 제외한 멤버들의 선택이 일치하며 미션은 실패했다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "아이딧, 텔레파시 게임에서 터진 '날딧' 케미…팬콘 기대감 확대 첫 번째 텔레파시 미션에서는 '얇은 피, 퍽퍽한 속의 두쫀쿠'와 '두꺼운 피, 촉촉한 속의 두쫀쿠' 가운데 하나를 골라 전원이 같은 답을 내야 했다. 대부분의 선택이 한쪽으로 모였지만 추유찬이 다른 선택을 하면서...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "아이딧, 자콘 '날딧' 뜨거운 반응…첫번째 팬콘까지 기대감 상승 첫 번째 미션은 '얇은 피, 퍽퍽한 속의 두쫀쿠'와 '두꺼운 피, 촉촉한 속의 두쫀쿠' 중 하나를 선택하는 룰로, 멤버 전원의 선택이 일치하면 성공이다. 추유찬을 제외한 멤버들의 선택이 일치하며 미션은 실패했다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스타쉽의 뉴 보이 그룹 아이딧, 텔레파시는 실패+웃음은 성공...제대로 ... 첫 번째 미션은 '얇은 피, 퍽퍽한 속의 두쫀쿠'와 '두꺼운 피, 촉촉한 속의 두쫀쿠' 중 하나를 선택하는 룰로, 멤버 전원의 선택이 일치하면 성공이다. 추유찬을 제외한 멤버들의 선택이 일치하며 미션은 실패했다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "이혜성, 두쫀쿠 영감받은 '감딸빵' 뭐길래…시작부터 위기 [천하제빵] ‘로컬 헤리티지’ 미션에서는 빅데이터를 기반으로 새ㅇ, 깨수ㅇ, 제로펩ㅇ의 흥행 트렌드를 주도한 롯데웰푸드 푸드사업자 대표 여명랑이 스페셜 마스터로 나서 눈길을 끌었다. 먼저 도전자들의 견제 1순위로 뽑힌...", "platform": "네이버 뉴스", "date": "2026-03-16"}, {"text": "SF9 다원, &quot;앞으로도 잘 하겠다&quot;…전역 후 첫 팬미팅서 진심 고백 다 원해!' 순서에서 다원은 두쫀쿠(두바이 쫀득 쿠키)와 미역국을 직접 만드는 모습을 선보였다. 조리 과정... 현장 호흡을 살린 '챌린지? 다 원해!' 코너도 준비됐다. 각종 챌린지 미션을 수행하며 즉흥적인 반응과...", "platform": "네이버 뉴스", "date": "2026-02-08"}, {"text": "[유통딜리버리] 롯데마트ㆍGS리테일ㆍ세븐일레븐ㆍ이마트24ㆍSSG닷컴ㆍG... 앰버서더로 선정되면 G마켓 입점 브랜드 상품 리뷰와 서비스 소개 등 콘텐츠 제작 미션에 참여한다.... 쿠키(두쫀쿠)를 증정한다. 선호 브랜드 투표 이벤트도 함께 운영한다. 데일리룩ㆍ뉴 베이직 웨어ㆍ더마 케어...", "platform": "네이버 뉴스", "date": "2026-02-25"}], "씁쓸한 뒷맛": [{"text": "가격만 올려놓고… 두쫀쿠, 봄동, 버터떡 '짧은 유행' 씁쓸한 뒷맛 버터떡 전엔 봄동비빔밥이, 그 전엔 두바이쫀득쿠키(두쫀쿠)가 그랬다. 이를 어떻게 해석해야 할까. '유행 먹거리'가 남긴 씁쓸함의 원인을 취재했다. 탕후루, 두바이쫀득쿠키(두쫀쿠), 봄동비빔밥…. 유행의 바통은...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "가격만 올려놓고… 두쫀쿠, 봄동, 버터떡 '짧은 유행' 씁쓸한 뒷맛 버터떡 전엔 봄동비빔밥이, 그 전엔 두바이쫀득쿠키(두쫀쿠)가 그랬다. 이를 어떻게 해석해야 할까. '유행... ■ 트렌드 단명의 시대 = 버터떡의 급격한 확산은 유행의 수명이 짧아지는 흐름과 맞물린다. 쇼츠와 SNS가...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "가격만 올려놓고… 두쫀쿠, 봄동, 버터떡 '짧은 유행' 씁쓸한 뒷맛 버터떡 전엔 봄동비빔밥이, 그 전엔 두바이쫀득쿠키(두쫀쿠)가 그랬다. 이를 어떻게 해석해야 할까. '유행... 유행이 시작하기 전인 지난 1월 말 봄동 가격은 4500원이었지만, SNS를 중심으로 각종 요리법ㆍ먹방 영상이...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "관악산": [{"text": "&quot;기 받으러&quot; 관악산 오픈런 정상엔 '인증샷' 긴 대기줄 온라인상에서는 '두쫀쿠'(두바이 쫀득 쿠키)에 이어 '관쫀쿠'(관악산 인증)라는 표현이 등장할 정도다. 구글 트렌드에 따르면 이달 '관악산' 검색 관심도는 최근 5년 내 최고치를 기록했다. 1년 새 약 2.5배 수준으로...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“운이 안 풀릴 때 가보세요”…유명 역술가 한마디에 2030 '오픈런' 난리... 온라인상에서는 ‘두쫀쿠(두바이 쫀득 쿠키)’를 본뜬 ‘관쫀쿠(관악산 인증)’라는 신조어가 등장할 만큼 그 열기가 뜨겁다. 구글 트렌드 분석 결과, 이달 관악산에 대한 검색 관심도는 최근 5년 내 최고치를 경신했으며...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "&quot;운 풀린다&quot; 2030 강남 대신 몰려가더니...&quot;한국서 뜬대&quot; 외국인도 K등산 온라인상에서는 '두쫀쿠(두바이 쫀득 쿠키)'에 이어 '관쫀쿠(관악산 인증)'라는 표현이 등장할 정도다. 구글 트렌드에 따르면 이달 '관악산' 검색 관심도는 최근 5년 내 최고치를 기록했다. 1년 사이 약 2.5배 수준으로...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "“관악산 가면 운 풀린대”…2030 우르르 몰리자 등산템도 불티 [요즘소... 저렴한 가격대가 주목받으면서 온라인에서는 “7000원인 두쫀쿠보다 바람막이가 더 싸다”, “다이소 이번 신상 미쳤다” 등의 반응이 이어지고 있다. 전문가들은 등산이 단순한 취미를 넘어 ‘짧고 가볍게 즐기는...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "&quot;관악산 기운 받으러 왔어요&quot;…MZ 몰려든 정상에 '인증샷 대기줄' 두쫀쿠 다음으로 유행하는 게 관악산이라고.&quot; 올해 초 한 유명 방송에 출연한 역술가가 &quot;운이 안 풀릴 때는 관악산에 가서 정기를 받으라&quot;고 언급한 이후, 등산 스틱을 쥐고 거친 숨을 몰아쉬면서 관악산에 오르는 이들 중...", "platform": "네이버 뉴스", "date": "2026-03-14"}, {"text": "&quot;기 받으러&quot; 관악산 오픈런 정상엔 '인증샷' 긴 대기줄 온라인상에서는 '두쫀쿠'(두바이 쫀득 쿠키)에 이어 '관쫀쿠'(관악산 인증)라는 표현이 등장할 정도다. 구글 트렌드에 따르면 이달 '관악산' 검색 관심도는 최근 5년 내 최고치를 기록했다. 1년 새 약 2.5배 수준으로...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“운이 안 풀릴 때 가보세요”…유명 역술가 한마디에 2030 '오픈런' 난리... 최근 2030 세대를 중심으로 관악산 등산이 하나의 트렌드로 자리 잡고 있다. 온라인상에서는 ‘두쫀쿠(두바이 쫀득 쿠키)’를 본뜬 ‘관쫀쿠(관악산 인증)’라는 신조어가 등장할 만큼 그 열기가 뜨겁다. 구글 트렌드 분석...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "&quot;운 풀린다&quot; 2030 강남 대신 몰려가더니...&quot;한국서 뜬대&quot; 외국인도 K등산 온라인상에서는 '두쫀쿠(두바이 쫀득 쿠키)'에 이어 '관쫀쿠(관악산 인증)'라는 표현이 등장할 정도다. 구글 트렌드에 따르면 이달 '관악산' 검색 관심도는 최근 5년 내 최고치를 기록했다. 1년 사이 약 2.5배 수준으로...", "platform": "네이버 뉴스", "date": "2026-03-29"}], "피스타치오": [{"text": "피스타치오 열풍 확산…식품업계 '두쫀쿠' 경쟁 본격화 지난해 '두바이 초콜릿'과 '두쫀쿠(두바이 쫀득 쿠키)' 등의 인기에 힘입어 피스타치오를 활용한 제품이... 두바이초콜릿, 두쫀쿠 등 최신 트렌드의 핵심 재료 '피스타치오'에 집중해 해태만의 두바이 스타일로 재해석한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "'두쫀쿠' 3개월 버텼는데…&quot;버터떡은 벌써 끝났습니다&quot; 깜짝 탕후루는 반년, 두쫀쿠는 3개월에 불과했다면서 버터떡 유행이 사그라들고 호박인절미가 떠오르는 흐름을... 두쫀쿠 유행 당시 관세청 자료를 인용해 피스타치오 수입 단가가 84% 치솟았다는 점도 언급했다. 유행이...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "&quot;조명+유리 와장창&quot; 전현무, 곡절 딛고 천휴테리어 완성...박천휴 헌정그... 전현무는 지난번 두쫀쿠 에피소드에서 피스타치오를 바닥에 쏟았을때보다 다섯 배는 더 화가 났었다고 털어놨다. 전현무는 전구 대신 전구 헤드를 가져와서 끼웠다. 박천휴는 전현무가 산 전구 헤드가 자신과 똑같은...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "전현무, 60억 자가 살림 셀프 박살 “두쫀쿠 때보다 5배 화나”(나혼산... '행복하다'했는데 바로 깼다&quot;라며 &quot;(두쫀쿠 만들며) 피스타치오 (쏟았던) 때보다 5배 화났다. 너무 아까웠다&quot;고 밝혔다. 이후로 전현무는 또 한번 유리를 깨는 실수를 했다. 화방의 테이블을 치우던 중 테이블 위에...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "&quot;탕후루-두쫀쿠-봄동비빔밥&quot;… 이제는 기름까지? 유행 따라 들썩이는 물... 최근 탕후루, 두바이쫀득쿠키(일명 '두쫀쿠'), 봄동비빔밥 등 특정 음식이 SNS를 중심으로 빠르게 확산되면서... 이어 2025년 하반기에는 중동 디저트를 응용한 '두쫀쿠'가 화제를 모으며 피스타치오, 카다이프 등의 재료...", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "주우재, ‘모델 복귀’ 홍진경에 깜짝 “일단 걷길래 너무 놀랐다” (옥... 댓글에 '두쫀쿠' 먹었냐고 쓰여 있더라&quot;라며 박장대소하고, 또 한 번 놀림거리를 포착한 주우재는 &quot;오늘 옷 색깔도 피스타치오&quot;라면서 삽시간에 홍진경을 '인간 두쫀쿠'로 만들어 옥탑방을 웃음바다로 만든다는 후문이다.", "platform": "네이버 뉴스", "date": "2026-03-26"}, {"text": "90년간 전 세계가 사랑한 정통 크래커, 동서식품 '리츠 크래커' 최근 선풍적인 인기를 끌고 있는 '두바이 쫀득 쿠키(두쫀쿠)'도 리츠 크래커만 있으면 간단하게 만들 수 있다. 카다이프 대신 잘게 부순 리츠 크래커를 피스타치오 스프레드, 화이트 초콜릿과 섞으면, 바삭한 식감은 그대로...", "platform": "네이버 뉴스", "date": "2026-03-26"}, {"text": "90년간 사랑받은 리츠 크래커, 모디슈머 열풍에 라인업 확장 최근에는 리츠 크래커를 활용한 '두바이 쫀득쿠키(두쫀쿠)' 레시피가 화제를 모았다. 카다이프 대신 잘게 부순 리츠 크래커를 피스타치오 스프레드, 화이트 초콜릿과 섞으면, 바삭한 식감은 그대로 유지하면서 고소한...", "platform": "네이버 뉴스", "date": "2026-03-26"}], "버터떡": [{"text": "[푸드 트렌드] GS더프레시, '조선호텔 김치' 첫 슈퍼마켓 전용 상품 출시... '두바이 쫀득 쿠키(두쫀쿠)' 열풍이 채 가시기도 전에 방송인 강호동의 '봄동 비빔밥' 챌린지가 화제를 모았고 이어 중국식 디저트 '버터떡'이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이 빠르게...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스타벅스도 뛰어든 '버터떡' 전쟁…유행은 짧고 경쟁은 치열 '두쫀쿠(두바이쫀득쿠키)'에 이어 버터떡 등 SNS 인기 디저트가 빠르게 변화하는 가운데 카페 업계가 관련... 앞서 '두쫀쿠'의 인기에 업계에서 관련 제품을 앞다퉈 출시한 데 이어 버터떡에 대한 소비자의 관심이 커지자...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[조 기자의 잇템 췍] 유행 따라 먹어본 GS25 버터떡…재구매는 '글쎄' 요즘 디저트판에 '두쫀쿠'에 이어 또 하나의 유행 조짐이 보인다. 바로 '버터떡'이다. 중국 상하이에서 건너온 이색 간식으로, 찹쌀분말에 버터와 우유를 넣어 구운 퓨전 떡이다. 가격도 기존 두쫀쿠 대비 절반 수준이라...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "배우 문상민과 함께한 '폴꾸zip' 공개! | 마리끌레르 코리아 두쫀쿠, 봄동 비빔밥, 버터떡 그다음은 무조건 문상민이겠지! 국민 사위, 지독하게 얽히고 싶은 남자, 할머니의 첫사랑 상 등 수많은 수식어로 불리는 배우 문상민과 함께한 &lt;폴꾸zip&gt;을 공개합니다. 영화 &lt;파반느&gt;의 보드씬...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "중국 상하이에서 건너온 버터떡...불거진 '억지 유행' 해명합니다. 최근 SNS에서 '상하이 버터떡'이 두쫀쿠 다음 디저트로 유행입니다. 고소한 버터 풍미와 쫀득한 식감이 특징인 이 간식은 입소문을 타며 빠르게 확산되고 있습니다. 직접 맛본 사람들의 긍정적인 반응이 이어지는 가운데...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "가격만 올려놓고… 두쫀쿠, 봄동, 버터떡 '짧은 유행' 씁쓸한 뒷맛 버터떡 전엔 봄동비빔밥이, 그 전엔 두바이쫀득쿠키(두쫀쿠)가 그랬다. 이를 어떻게 해석해야 할까. '유행 먹거리'가 남긴 씁쓸함의 원인을 취재했다. 탕후루, 두바이쫀득쿠키(두쫀쿠), 봄동비빔밥…. 유행의 바통은...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘치킨마요 23년’이 증명…짧아진 유행 속 장수 메뉴 경쟁력 ‘두바이 쫀득 쿠키(두쫀쿠)’ 열풍이 채 가시기도 전에 방송인 강호동의 ‘봄동 비빔밥’ 챌린지가 화제를 모았고 이어 중국식 디저트 ‘버터떡’이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "&lt;외식 프랜차이즈 생존 전략&gt; ‘히트 메뉴’서 답을 찾다 최근 분식·간식 시장에서는 ‘두쫀쿠’ 히트 이후 ‘버터떡’ 메뉴가 연이어 인기를 끌며 브랜드 성장을 견인한 사례가 주목받고 있다. 기존 떡볶이·분식 시장이 레드오션으로 평가받는 상황에서도, 버터와 떡이라는...", "platform": "네이버 뉴스", "date": "2026-03-30"}]};
+const DATALAB_TREND   = [{"period": "2025-09-03", "ratio": 0.01}, {"period": "2025-09-08", "ratio": 0.01}, {"period": "2025-09-12", "ratio": 0.01}, {"period": "2025-09-14", "ratio": 0.01}, {"period": "2025-09-18", "ratio": 0.01}, {"period": "2025-09-19", "ratio": 0.01}, {"period": "2025-09-21", "ratio": 0.01}, {"period": "2025-09-22", "ratio": 0.01}, {"period": "2025-09-23", "ratio": 0.01}, {"period": "2025-09-24", "ratio": 0.01}, {"period": "2025-09-25", "ratio": 0.01}, {"period": "2025-09-26", "ratio": 0.01}, {"period": "2025-09-29", "ratio": 0.01}, {"period": "2025-09-30", "ratio": 0.01}, {"period": "2025-10-01", "ratio": 0.01}, {"period": "2025-10-02", "ratio": 0.01}, {"period": "2025-10-03", "ratio": 0.01}, {"period": "2025-10-04", "ratio": 0.01}, {"period": "2025-10-05", "ratio": 0.01}, {"period": "2025-10-06", "ratio": 0.01}, {"period": "2025-10-07", "ratio": 0.01}, {"period": "2025-10-08", "ratio": 0.01}, {"period": "2025-10-10", "ratio": 0.02}, {"period": "2025-10-11", "ratio": 0.01}, {"period": "2025-10-12", "ratio": 0.01}, {"period": "2025-10-13", "ratio": 0.01}, {"period": "2025-10-14", "ratio": 0.01}, {"period": "2025-10-15", "ratio": 0.03}, {"period": "2025-10-16", "ratio": 0.02}, {"period": "2025-10-17", "ratio": 0.03}, {"period": "2025-10-18", "ratio": 0.02}, {"period": "2025-10-19", "ratio": 0.02}, {"period": "2025-10-20", "ratio": 0.02}, {"period": "2025-10-21", "ratio": 0.04}, {"period": "2025-10-22", "ratio": 0.03}, {"period": "2025-10-23", "ratio": 0.03}, {"period": "2025-10-24", "ratio": 0.01}, {"period": "2025-10-25", "ratio": 0.02}, {"period": "2025-10-26", "ratio": 0.03}, {"period": "2025-10-27", "ratio": 0.04}, {"period": "2025-10-28", "ratio": 0.03}, {"period": "2025-10-29", "ratio": 0.04}, {"period": "2025-10-30", "ratio": 0.05}, {"period": "2025-10-31", "ratio": 0.05}, {"period": "2025-11-01", "ratio": 0.05}, {"period": "2025-11-02", "ratio": 0.04}, {"period": "2025-11-03", "ratio": 0.04}, {"period": "2025-11-04", "ratio": 0.06}, {"period": "2025-11-05", "ratio": 0.08}, {"period": "2025-11-06", "ratio": 0.05}, {"period": "2025-11-07", "ratio": 0.08}, {"period": "2025-11-08", "ratio": 0.12}, {"period": "2025-11-09", "ratio": 0.11}, {"period": "2025-11-10", "ratio": 0.12}, {"period": "2025-11-11", "ratio": 0.16}, {"period": "2025-11-12", "ratio": 0.16}, {"period": "2025-11-13", "ratio": 0.14}, {"period": "2025-11-14", "ratio": 0.16}, {"period": "2025-11-15", "ratio": 0.13}, {"period": "2025-11-16", "ratio": 0.14}, {"period": "2025-11-17", "ratio": 0.15}, {"period": "2025-11-18", "ratio": 0.21}, {"period": "2025-11-19", "ratio": 0.21}, {"period": "2025-11-20", "ratio": 0.23}, {"period": "2025-11-21", "ratio": 0.31}, {"period": "2025-11-22", "ratio": 0.26}, {"period": "2025-11-23", "ratio": 0.3}, {"period": "2025-11-24", "ratio": 0.35}, {"period": "2025-11-25", "ratio": 0.4}, {"period": "2025-11-26", "ratio": 0.46}, {"period": "2025-11-27", "ratio": 0.55}, {"period": "2025-11-28", "ratio": 0.69}, {"period": "2025-11-29", "ratio": 0.67}, {"period": "2025-11-30", "ratio": 0.76}, {"period": "2025-12-01", "ratio": 0.78}, {"period": "2025-12-02", "ratio": 0.88}, {"period": "2025-12-03", "ratio": 1.07}, {"period": "2025-12-04", "ratio": 1.36}, {"period": "2025-12-05", "ratio": 1.46}, {"period": "2025-12-06", "ratio": 1.43}, {"period": "2025-12-07", "ratio": 1.65}, {"period": "2025-12-08", "ratio": 2.14}, {"period": "2025-12-09", "ratio": 2.52}, {"period": "2025-12-10", "ratio": 2.99}, {"period": "2025-12-11", "ratio": 3.73}, {"period": "2025-12-12", "ratio": 4.28}, {"period": "2025-12-13", "ratio": 4.44}, {"period": "2025-12-14", "ratio": 5.17}, {"period": "2025-12-15", "ratio": 6.49}, {"period": "2025-12-16", "ratio": 7.62}, {"period": "2025-12-17", "ratio": 8.61}, {"period": "2025-12-18", "ratio": 10.71}, {"period": "2025-12-19", "ratio": 11.38}, {"period": "2025-12-20", "ratio": 11.65}, {"period": "2025-12-21", "ratio": 12.79}, {"period": "2025-12-22", "ratio": 15.6}, {"period": "2025-12-23", "ratio": 16.31}, {"period": "2025-12-24", "ratio": 16.41}, {"period": "2025-12-25", "ratio": 18.56}, {"period": "2025-12-26", "ratio": 23.52}, {"period": "2025-12-27", "ratio": 16.57}, {"period": "2025-12-28", "ratio": 34.07}, {"period": "2025-12-29", "ratio": 34.68}, {"period": "2025-12-30", "ratio": 34.02}, {"period": "2025-12-31", "ratio": 18.95}, {"period": "2026-01-01", "ratio": 18.26}, {"period": "2026-01-02", "ratio": 18.87}, {"period": "2026-01-03", "ratio": 22.33}, {"period": "2026-01-04", "ratio": 23.86}, {"period": "2026-01-05", "ratio": 25.28}, {"period": "2026-01-06", "ratio": 26.47}, {"period": "2026-01-07", "ratio": 29.22}, {"period": "2026-01-08", "ratio": 32.16}, {"period": "2026-01-09", "ratio": 36.6}, {"period": "2026-01-10", "ratio": 45.32}, {"period": "2026-01-11", "ratio": 44.33}, {"period": "2026-01-12", "ratio": 31.48}, {"period": "2026-01-13", "ratio": 49.61}, {"period": "2026-01-14", "ratio": 48.56}, {"period": "2026-01-15", "ratio": 49.9}, {"period": "2026-01-16", "ratio": 50.02}, {"period": "2026-01-17", "ratio": 48.68}, {"period": "2026-01-18", "ratio": 42.47}, {"period": "2026-01-19", "ratio": 20.34}, {"period": "2026-01-20", "ratio": 27.04}, {"period": "2026-01-21", "ratio": 25.26}, {"period": "2026-01-22", "ratio": 27.68}, {"period": "2026-01-23", "ratio": 25.4}, {"period": "2026-01-24", "ratio": 25.91}, {"period": "2026-01-25", "ratio": 40.92}, {"period": "2026-01-26", "ratio": 39.79}, {"period": "2026-01-27", "ratio": 38.14}, {"period": "2026-01-28", "ratio": 33.92}, {"period": "2026-01-29", "ratio": 33.21}, {"period": "2026-01-30", "ratio": 33.17}, {"period": "2026-01-31", "ratio": 23.3}, {"period": "2026-02-01", "ratio": 18.89}, {"period": "2026-02-02", "ratio": 18.21}, {"period": "2026-02-03", "ratio": 12.85}, {"period": "2026-02-04", "ratio": 15.51}, {"period": "2026-02-05", "ratio": 21.31}, {"period": "2026-02-06", "ratio": 13.98}, {"period": "2026-02-07", "ratio": 21.05}, {"period": "2026-02-08", "ratio": 19.96}, {"period": "2026-02-09", "ratio": 18.15}, {"period": "2026-02-10", "ratio": 10.66}, {"period": "2026-02-11", "ratio": 15.58}, {"period": "2026-02-12", "ratio": 9.74}, {"period": "2026-02-13", "ratio": 9.61}, {"period": "2026-02-14", "ratio": 10.53}, {"period": "2026-02-15", "ratio": 14.18}, {"period": "2026-02-16", "ratio": 15.64}, {"period": "2026-02-17", "ratio": 19.3}, {"period": "2026-02-18", "ratio": 14.68}, {"period": "2026-02-19", "ratio": 11.25}, {"period": "2026-02-20", "ratio": 10.78}, {"period": "2026-02-21", "ratio": 17.06}, {"period": "2026-02-22", "ratio": 14.22}, {"period": "2026-02-23", "ratio": 11.96}, {"period": "2026-02-24", "ratio": 10.64}, {"period": "2026-02-25", "ratio": 9.44}, {"period": "2026-02-26", "ratio": 5.98}, {"period": "2026-02-27", "ratio": 8.37}, {"period": "2026-02-28", "ratio": 8.55}, {"period": "2026-03-01", "ratio": 5.45}, {"period": "2026-03-02", "ratio": 4.98}, {"period": "2026-03-03", "ratio": 12.38}, {"period": "2026-03-04", "ratio": 5.6}, {"period": "2026-03-05", "ratio": 5.59}, {"period": "2026-03-06", "ratio": 5.82}, {"period": "2026-03-07", "ratio": 6.24}, {"period": "2026-03-08", "ratio": 6.62}, {"period": "2026-03-09", "ratio": 5.7}, {"period": "2026-03-10", "ratio": 5.6}, {"period": "2026-03-11", "ratio": 5.52}, {"period": "2026-03-12", "ratio": 5.39}, {"period": "2026-03-13", "ratio": 6.04}, {"period": "2026-03-14", "ratio": 6.63}, {"period": "2026-03-15", "ratio": 5.78}, {"period": "2026-03-16", "ratio": 4.98}, {"period": "2026-03-17", "ratio": 4.81}, {"period": "2026-03-18", "ratio": 4.53}, {"period": "2026-03-19", "ratio": 4.38}, {"period": "2026-03-20", "ratio": 4.17}, {"period": "2026-03-21", "ratio": 4.13}, {"period": "2026-03-22", "ratio": 3.96}, {"period": "2026-03-23", "ratio": 3.34}, {"period": "2026-03-24", "ratio": 3.35}, {"period": "2026-03-25", "ratio": 3.21}, {"period": "2026-03-26", "ratio": 2.95}, {"period": "2026-03-27", "ratio": 5.49}, {"period": "2026-03-28", "ratio": 3.07}, {"period": "2026-03-29", "ratio": 3.0}];
+const EMOTION_TEXTS   = {"완판 행진": [{"text": "K-논산딸기, 세계딸기산업수도 논산 위상 높였다 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "논산딸기축제 역대급 흥행…&quot;딸기엑스포 성공 보인다&quot; 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기) 체험...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "논산딸기축제 성황리 폐막…나흘간 67만명 방문, 딸기 150t 판매 성심당의 딸기소보로, 딸기모찌, 딸기두쫀쿠 등 다양한 먹거리를 내세운 디저트 부스 역시 완판 행진을 이어갔다. 어린이 상상마당과 자연 놀이 체험 마당, 회전익기(헬기) 체험, 딸기 무드등 만들기, 딸기 모종 심기 등...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "논산딸기축제 대박, 흥행몰이 이젠 지역 넘어 세계로 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "제28회 논산딸기축제 '67만 명 운집' 역대급 흥행 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "논산딸기축제, 방문객 67만명...판매금액 15억 2000만 원 사진=논산시 제공 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}], "역대급 흥행": [{"text": "논산딸기축제 역대급 흥행…&quot;딸기엑스포 성공 보인다&quot; 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기) 체험...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "제28회 논산딸기축제 '67만 명 운집' 역대급 흥행 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "논산딸기축제 67만 인파...판매 15억 돌파 '역대급 흥행' 특히 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 다양한 딸기 디저트 부스가 연일 완판 행진을 이어가며 높은 인기를 실감케 했다. 논산딸기축제 체험 프로그램인 딸기잼 만들기에 참여한...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "‘K-딸기’의 힘, 논산 67만 인파…역대급 흥행 기록하며 폐막 유명 제과점 ‘성심당’과 협업한 딸기소보로를 비롯해 딸기모찌, 딸기 두쫀쿠 등 트렌디한 디저트 부스는 연일 완판 행진을 이어갔다. 또한 축제 대표 캐릭터인 ‘스윗벨과 삼총사’ 굿즈는 SNS상에서 입소문을 타며...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "논산딸기축제, 65만 명 몰리며 '역대급 흥행'…딸기 150t 완판 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 디저트 부스도 연일 완판을 기록했다. 어린이 상상마당과 자연놀이 체험, 회전익기(헬기) 체험, 딸기 무드등 만들기, 모종심기 등 체험·전시...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}], "높은 인기": [{"text": "논산딸기축제 67만 인파...판매 15억 돌파 '역대급 흥행' 특히 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 다양한 딸기 디저트 부스가 연일 완판 행진을 이어가며 높은 인기를 실감케 했다. 논산딸기축제 체험 프로그램인 딸기잼 만들기에 참여한...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "17일 만에 식어버린 두쫀쿠 열풍... 다음 대세는 떡? 독자 제공 소셜미디어를 뜨겁게 달궜던 두바이쫀득쿠키(이하 두쫀쿠) 열풍이 빠르게 잦아들면서 다음 유행... 한때 간식 신드롬으로 불렸던 두쫀쿠는 판매 매장마다 개점 전 대기 줄이 형성될 정도로 높은 인기를 끌었다....", "platform": "네이버 뉴스", "date": "2026-03-28", "sentiment": "positive"}, {"text": "&quot;두쫀쿠만큼 인기 폭발&quot;... 양양군 자체 디저트 '양양한입' 흥행 양양군이 자체 개발한 디저트 '양양한입'이 높은 인기를 얻으며 매출 측면에서 큰 실적을 거두고 있습니다. 양양군은 지난 2024년 12월 양양한입을 개발한 이래 2025년 2월부터 유통·판매에 들어가 현재까지 누적...", "platform": "네이버 뉴스", "date": "2026-03-23", "sentiment": "positive"}, {"text": "오리온 생크림 디저트 쉘위, 출시 50일 만에 1000만개 판매 돌파 특히 제품을 얼려 먹는 이른바 ‘얼먹’ 레시피가 유행하고, 두쫀쿠 대신 쉘위를 선물하는 내용의 소비자 제작 콘텐츠가 조회수 270만회를 기록하는 등 큰 화제를 모았다. 높은 인기에 일부 판매처에서는 제품 구하기가...", "platform": "네이버 뉴스", "date": "2026-03-23", "sentiment": "positive"}, {"text": "세븐일레븐,신제품 ’두바이식 카다이프 뚱카롱’ 출시 ‘두쫀쿠’ 인기를 이어갈 신상 디저트 ‘두바이식 카다이프 뚱카롱’은 국내 디저트 시장에서 높은 인기를... 바삭함과 쫀득함 그리고 꾸덕함으로 이어지는 다층적인 식감 구조는 최근 SNS에서 인기를 끌고 있는 ASMR...", "platform": "네이버 뉴스", "date": "2026-01-18", "sentiment": "positive"}], "뜨겁게 달궜던": [{"text": "17일 만에 식어버린 두쫀쿠 열풍... 다음 대세는 떡? 독자 제공 소셜미디어를 뜨겁게 달궜던 두바이쫀득쿠키(이하 두쫀쿠) 열풍이 빠르게 잦아들면서 다음 유행... 한때 간식 신드롬으로 불렸던 두쫀쿠는 판매 매장마다 개점 전 대기 줄이 형성될 정도로 높은 인기를 끌었다....", "platform": "네이버 뉴스", "date": "2026-03-28", "sentiment": "positive"}, {"text": "[기자수첩] 빨라진 유행 변화가 의미하는 것 “두쫀쿠 유행 끝난 지가 언젠데⋯.” 얼마 전 친구에게 들은 말이다. 유행에 큰 관심이 없어 늘 한발씩 뒤처지는 편이라 불과 얼마 전까지 SNS를 뜨겁게 달궜던 ‘두바이 쫀득 쿠키’ 열풍이 이미 지나갔다는 사실도...", "platform": "네이버 뉴스", "date": "2026-03-26", "sentiment": "positive"}, {"text": "“두쫀쿠 가더니 이번엔 버터떡”… 자고 나면 바뀌는 ‘유행 디저트’... 한동안 소셜미디어(SNS)를 뜨겁게 달궜던 ‘두쫀쿠(두바이 쫀득 쿠키)’의 열풍이 한풀 꺾인 모양새다.... 과거 허니버터칩이 1년, 탕후루가 6개월가량 시장을 지배했던 것과 달리 최근 두쫀쿠는 불과 3개월 만에 열기가...", "platform": "네이버 뉴스", "date": "2026-03-17", "sentiment": "positive"}], "인기에 힘입어": [{"text": "피스타치오 열풍 확산…식품업계 '두쫀쿠' 경쟁 본격화 지난해 '두바이 초콜릿'과 '두쫀쿠(두바이 쫀득 쿠키)' 등의 인기에 힘입어 피스타치오를 활용한 제품이... 두바이초콜릿, 두쫀쿠 등 최신 트렌드의 핵심 재료 '피스타치오'에 집중해 해태만의 두바이 스타일로 재해석한...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "오리온 '쉘위', 입소문 타고 대세 디저트 등극 또 두쫀쿠(두바이 쫀득 쿠키) 대신 쉘위를 선물하는 깜짝 카메라 형식의 소비자 콘텐츠가 조회수 270만회를 기록했다. 일부 판매처에서는 품귀 현상이 빚어졌다. 이 회사는 쉘위가 국내 인기에 힘입어 해외 바이어들의...", "platform": "네이버 뉴스", "date": "2026-03-23", "sentiment": "positive"}, {"text": "편의점 두쫀쿠, 가성비 챙겨 인스타그램, 유튜브, 틱톡 등에서 '두쫀쿠 먹방', '편의점 두쫀쿠 비교' 등의 콘텐츠가 끊임없이 재생산되며 화제성을 지속시키고 있다. 인기에 힘입어 두쫀쿠를 만드는 법을 배워 집에서 직접 만들어 먹는 '홈베이킹...", "platform": "네이버 뉴스", "date": "2026-01-09", "sentiment": "positive"}, {"text": "‘두쫀쿠’ 흥행 잇는다…세븐일레븐, 두바이식 뚱카롱 선봬 세븐일레븐은 최근 오픈런 현상까지 일으킨 ‘두바이쫀득쿠키(두쫀쿠)’의 인기에 힘입어 지난 1일... 바삭함과 쫀득함, 꾸덕함으로 이어지는 다층적인 식감 구조는 최근 SNS에서 인기를 끌고 있는 ASMR 콘텐츠 소비...", "platform": "네이버 뉴스", "date": "2026-01-20", "sentiment": "positive"}, {"text": "세븐일레븐, '두쫀쿠' 열풍 잇는다…'두바이식 카다이프 뚱카롱' 출시 세븐일레븐은 최근 오픈런 현상까지 일으킨 '두쫀쿠'(두바이쫀득쿠키)의 인기에 힘입어 지난 1일 '카다이프... 바삭함과 쫀득함 그리고 꾸덕함으로 이어지는 다층적인 식감 구조는 최근 SNS에서 인기를 끌고 있는 ASMR...", "platform": "네이버 뉴스", "date": "2026-01-18", "sentiment": "positive"}], "확 꺽였다": [{"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다....", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 이른바 “억지 유행”이란 비판마저 나오는 ‘사백어(死白魚) 먹방’이 대표적이다. 팔딱거리는 사백어에 초장을...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}], "큰 폭으로 떨어졌다": [{"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다....", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다. 창억떡과 우베는 각각 이달 20일과 25일부터 검색량이 폭증했으나, 그 주기는 더 짧아질 것으로 보인다....", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}], "짧은 유행": [{"text": "가격만 올려놓고… 두쫀쿠, 봄동, 버터떡 '짧은 유행' 씁쓸한 뒷맛 버터떡 전엔 봄동비빔밥이, 그 전엔 두바이쫀득쿠키(두쫀쿠)가 그랬다. 이를 어떻게 해석해야 할까. '유행 먹거리'가 남긴 씁쓸함의 원인을 취재했다. 탕후루, 두바이쫀득쿠키(두쫀쿠), 봄동비빔밥…. 유행의 바통은...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "가격만 올려놓고… 두쫀쿠, 봄동, 버터떡 '짧은 유행' 씁쓸한 뒷맛 버터떡 전엔 봄동비빔밥이, 그 전엔 두바이쫀득쿠키(두쫀쿠)가 그랬다. 이를 어떻게 해석해야 할까. '유행... ■ 트렌드 단명의 시대 = 버터떡의 급격한 확산은 유행의 수명이 짧아지는 흐름과 맞물린다. 쇼츠와 SNS가...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "가격만 올려놓고… 두쫀쿠, 봄동, 버터떡 '짧은 유행' 씁쓸한 뒷맛 버터떡 전엔 봄동비빔밥이, 그 전엔 두바이쫀득쿠키(두쫀쿠)가 그랬다. 이를 어떻게 해석해야 할까. '유행... 유행이 시작하기 전인 지난 1월 말 봄동 가격은 4500원이었지만, SNS를 중심으로 각종 요리법ㆍ먹방 영상이...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}], "씁쓸한 뒷맛": [{"text": "가격만 올려놓고… 두쫀쿠, 봄동, 버터떡 '짧은 유행' 씁쓸한 뒷맛 버터떡 전엔 봄동비빔밥이, 그 전엔 두바이쫀득쿠키(두쫀쿠)가 그랬다. 이를 어떻게 해석해야 할까. '유행 먹거리'가 남긴 씁쓸함의 원인을 취재했다. 탕후루, 두바이쫀득쿠키(두쫀쿠), 봄동비빔밥…. 유행의 바통은...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "가격만 올려놓고… 두쫀쿠, 봄동, 버터떡 '짧은 유행' 씁쓸한 뒷맛 버터떡 전엔 봄동비빔밥이, 그 전엔 두바이쫀득쿠키(두쫀쿠)가 그랬다. 이를 어떻게 해석해야 할까. '유행... ■ 트렌드 단명의 시대 = 버터떡의 급격한 확산은 유행의 수명이 짧아지는 흐름과 맞물린다. 쇼츠와 SNS가...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "가격만 올려놓고… 두쫀쿠, 봄동, 버터떡 '짧은 유행' 씁쓸한 뒷맛 버터떡 전엔 봄동비빔밥이, 그 전엔 두바이쫀득쿠키(두쫀쿠)가 그랬다. 이를 어떻게 해석해야 할까. '유행... 유행이 시작하기 전인 지난 1월 말 봄동 가격은 4500원이었지만, SNS를 중심으로 각종 요리법ㆍ먹방 영상이...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}], "보릿고개 갇힌": [{"text": "보릿고개 갇힌 자영업자…대출·연체율 늘고 이익률 하락 쿠키(두쫀쿠) 열풍 등에도  여전히 보릿고개를 걷고 있다. /연합뉴스 | 서울=한스경제 이성노 기자 | 자영업자가 정부의 민생회복 소비쿠폰 지급, 두바이 쫀득 쿠키(두쫀쿠) 열풍 속에서도  여전히 보릿고개를 걷고...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "negative"}, {"text": "보릿고개 갇힌 자영업자…대출·연체율 늘고 이익률 하락 자영업자가 정부의 민생회복 소비쿠폰 지급, 두바이 쫀득 쿠키(두쫀쿠) 열풍 등에도  여전히 보릿고개를... 강예원 한국신용데이터 데이터 총괄은 &quot;지난해 4분기는 연말 및 신규 소비 트렌드가 외식업 전반의...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "negative"}], "즐거운 시간을 보냈다": [{"text": "&quot;아이들과 함께 웃고 뛰고 보듬었다&quot;… 나은필병원, 익선원 체험형 봉사... 병원 측은 '두쫀쿠 만들기' 체험을 위해 필요한 재료와 준비물을 직접 마련했으며, 아이들은 반죽을 만들고 모양을 빚는 과정을 통해 즐거운 시간을 보냈다. 또한 함께 나눠 먹을 수 있는 과자와 간식도 준비해 나눔의...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}], "웃음을 안겼다": [{"text": "워너원 김재환 &quot;흙이 초콜릿 같아&quot;…다이어트 중 웃픈 고백 김재환은 자신의 유튜브 채널 '김재환'에 지난 28일 '두쫀쿠, 석기시대.. 초콜릿 마트 방문? '흙의 정원'에 가다... 테라리움은 두쫀쿠가 연상된다고 표현해 웃음을 안겼다. 어느새 디테일한 작업을 거쳐 풍성해진 테라리움이...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}, {"text": "‘최초 고백’ 야노 시호, “마흔에 둘째 가졌지만…” 충격과 죄책감에... 또 촬영 당시 구하기 어려워 가격이 상당했던 두쫀쿠 스무 개를 사 오기도 했는데 마침 영상 통화를 걸었다가 이를 본 딸 사랑이는 입을 떡 벌리며 “오 마이 갓”이라고 현실 반응을 보여 웃음을 안겼다. 지난 2022년...", "platform": "네이버 뉴스", "date": "2026-03-28", "sentiment": "positive"}, {"text": "'73kg' 랄랄, 4kg 감량+부기 빠지니 딴 사람 &quot;살 엄청 빠져보여&quot; 이어 &quot;저 이번주에는는 두쫀쿠를 2개밖밖에 안 먹었다&quot;라며 깨알 언급을 해 웃음을 안겼다. 25분간 러닝머신에서 땀을 낸 랄랄은 &quot;저는 아직 이게 한계라, (운동 강도를) 천천히 올려보도록 하겠다&quot;라고 말했다. 한편...", "platform": "네이버 뉴스", "date": "2026-03-19", "sentiment": "positive"}, {"text": "‘라디오스타’ 자유인 김선태 퇴사 비하인드 (라스) 문세윤은 최근 유행 간식인 ‘두쫀쿠’ 에피소드로도 웃음을 안겼다. 딸에게 준 간식을 한 입 먹고 너무 맛있어 위기를 느꼈고, 식욕이 폭주할까 봐 스스로 “맛없어, 안 먹어”라고 최면을 걸었다는 것. 입과 뇌가 따로...", "platform": "네이버 뉴스", "date": "2026-03-19", "sentiment": "positive"}, {"text": "남창희, 처가 반대 뚫었는데…신라호텔 결혼 논란, 입 열었다[SC리뷰] 문세윤은 최근 유행 간식인 '두쫀쿠' 에피소드로도 웃음을 안겼다. 딸에게 준 간식을 한 입 먹고 너무 맛있어 위기를 느꼈고, 식욕이 폭주할까 봐 스스로 &quot;맛없어, 안 먹어&quot;라고 최면을 걸었다는 것. 입과 뇌가 따로 노는...", "platform": "네이버 뉴스", "date": "2026-03-19", "sentiment": "positive"}, {"text": "'70세 정년' 바란다는 문세윤의 고백…'라스' 최고의 1분 문세윤은 최근 유행 간식인 ‘두쫀쿠’ 에피소드로도 웃음을 안겼다. 딸에게 준 간식을 한 입 먹고 너무 맛있어 위기를 느꼈고, 식욕이 폭주할까 봐 스스로 “맛없어, 안 먹어”라고 최면을 걸었다는 것. 입과 뇌가 따로...", "platform": "네이버 뉴스", "date": "2026-03-19", "sentiment": "positive"}], "힐링": [{"text": "워너원 김재환, 요가 이어 테라리움 꾸미기 도전! 취향으로 채운 힐링 ... 이윽고 테라리움 재료인 흙이 초콜릿같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다며 문득문득 초콜릿을 그리워했다. 김재환은 디테일한 작업을 거쳐 풍성해진 테라리움 속에 기타를 치는 수달...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}, {"text": "워너원 김재환, 테라리움 꾸미기 도전...힐링 브이로그로 깜짝 근황 이윽고 테라리움 재료인 흙이 초콜릿같아 보이고, 흙과 이끼가 어우러진 테라리움은 두쫀쿠가 연상된다며 문득문득 초콜릿을 그리워했다. 김재환은 디테일한 작업을 거쳐 풍성해진 테라리움 속에 기타를 치는 수달...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}, {"text": "김재환, &quot;흙을 만지니 안정감 찾아와&quot; 테라리움으로 힐링 일상 그러면서 테라리움 재료인 흙을 보며 초콜릿을 떠올리고, 흙과 이끼가 어우러진 모습에서는 두쫀쿠를 연상하는 등 식단을 의식하는 일상을 털어놨다. 완성 단계에 가까워지자 그는 디테일한 작업에 공을 들였다. 식재와...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}, {"text": "많은 사람들이 유년기에 각자만의 ‘두딱강‘을 경험했을 거에요. 자신이 바랬던 것과 다른 것을 어른에게 받았던 일, 그리고 그것이 부모님의 사랑에서 비롯된 결과임을 알고 있지만 속상할 수 밖에 없었던 감정까지도요. 그래서 시청자들이 지난 영상을 보며 더 불타올랐던 거 같습니다.<br> 그런 사람들에게 이번 AS 영상은 큰 힐링이라고 생각이 됩니다. 많은 사람", "platform": "YouTube 댓글", "date": "2026-01-14", "sentiment": "positive"}, {"text": "우와 편집이 너무 깔끔하고 예뻐서 보는데 힐링돼요 두쫀쿠 대리만족", "platform": "YouTube 댓글", "date": "2026-01-19", "sentiment": "positive"}, {"text": "언니 너무 좋아영 힘없을때마다 언니 보면서 힐링해여❤", "platform": "YouTube 댓글", "date": "2025-10-26", "sentiment": "positive"}], "달콤한 쉼": [{"text": "[포토] 두쫀쿠 만들며 '달콤한 쉼' 29일 오전 대전 동구 우송정보대학에서 열린 '두쫀쿠 만들기 체험 행사'에 박희조 동구청장이 다자녀 맞벌이부부와 함께 참여해 제과제빵 실습을 하고 있다. 이번 프로그램은 지역 대학과의 협력을 통해 참가자들에게...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}], "케미는 성공": [{"text": "아이딧, 자컨 맛집이었네…미션은 실패 케미는 성공(날딧) 첫 번째 미션은 '얇은 피, 퍽퍽한 속의 두쫀쿠'와 '두꺼운 피, 촉촉한 속의 두쫀쿠' 중 하나를 선택하는 룰로, 멤버 전원의 선택이 일치하면 성공이다. 추유찬을 제외한 멤버들의 선택이 일치하며 미션은 실패했다....", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}]};
+const CLUSTER_TEXTS   = {"열풍과 인기": [{"text": "K-논산딸기, 세계딸기산업수도 논산 위상 높였다 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[푸드 트렌드] GS더프레시, '조선호텔 김치' 첫 슈퍼마켓 전용 상품 출시... '두바이 쫀득 쿠키(두쫀쿠)' 열풍이 채 가시기도 전에 방송인 강호동의 '봄동 비빔밥' 챌린지가 화제를 모았고 이어 중국식 디저트 '버터떡'이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이 빠르게...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한국선 남아도는데 日선 뒤늦게 열풍…도둑까지 노린 '두쫀쿠' 한국의 '두바이 쫀득쿠키'(두쫀쿠)가 일본에서도 인기를 끌고 있는 가운데 일본의 한 무인 판매점에서 두쫀쿠를 노린 절도 사건이 발생해 현지 경찰이 수사에 나섰다. 30일 일본 매체 후지뉴스네트워크(FNN)는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 역대급 흥행…&quot;딸기엑스포 성공 보인다&quot; 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기) 체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 성황리 폐막…나흘간 67만명 방문, 딸기 150t 판매 성심당의 딸기소보로, 딸기모찌, 딸기두쫀쿠 등 다양한 먹거리를 내세운 디저트 부스 역시 완판 행진을 이어갔다. 어린이 상상마당과 자연 놀이 체험 마당, 회전익기(헬기) 체험, 딸기 무드등 만들기, 딸기 모종 심기 등...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "순천만잡월드 카페테리아 오픈 개장일인 28일에는 방문객을 위한 특별 행사로 '매직쇼', 아이와 부모가 함께하는 '두쫀쿠 만들기' 원데이클래스 등이 진행될 예정이다. 개장 기념으로 다음 달 4일까지 카페를 방문하는 모든 고객에게 '아메리카노 50% 할인...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스타벅스도 뛰어든 '버터떡' 전쟁…유행은 짧고 경쟁은 치열 '두쫀쿠(두바이쫀득쿠키)'에 이어 버터떡 등 SNS 인기 디저트가 빠르게 변화하는 가운데 카페 업계가 관련... 앞서 '두쫀쿠'의 인기에 업계에서 관련 제품을 앞다퉈 출시한 데 이어 버터떡에 대한 소비자의 관심이 커지자...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 70만명 방문…15억2천만원 판매고 딸기 판매 부스뿐 아니라 성심당의 '딸기소보로'·'딸기모찌'·'딸기두쫀쿠' 등 디저트 부스 역시 연일 판매를 이어갔다. 어린이 상상마당과 자연놀이 체험마당·회전익기(헬기)체험·육군병장 액세서리 체험·딸기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 대박, 흥행몰이 이젠 지역 넘어 세계로 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[조 기자의 잇템 췍] 유행 따라 먹어본 GS25 버터떡…재구매는 '글쎄' 요즘 디저트판에 '두쫀쿠'에 이어 또 하나의 유행 조짐이 보인다. 바로 '버터떡'이다. 중국 상하이에서 건너온 이색 간식으로, 찹쌀분말에 버터와 우유를 넣어 구운 퓨전 떡이다. 가격도 기존 두쫀쿠 대비 절반 수준이라...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[이달의 인물] 강훈식, 총 92조 ‘방산·투자’부터 ‘중동 원유’까지... 두쫀쿠(두바이 쫀득 쿠키)와 한과를 먼저 챙겼다. 라마단 이프타르 만찬에 초대된 손님이 달콤한 후식을 직접 가져가는 것이 예의라는 말을 미리 들어둔 터였다. 두바이 이름이 들어가지만 엄연한 K-디저트인 두쫀쿠는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "아이딧, 자컨 맛집이었네…미션은 실패 케미는 성공(날딧) 첫 번째 미션은 '얇은 피, 퍽퍽한 속의 두쫀쿠'와 '두꺼운 피, 촉촉한 속의 두쫀쿠' 중 하나를 선택하는 룰로, 멤버 전원의 선택이 일치하면 성공이다. 추유찬을 제외한 멤버들의 선택이 일치하며 미션은 실패했다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 '67만 명 운집' 역대급 흥행 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제, 방문객 67만명...판매금액 15억 2000만 원 사진=논산시 제공 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "K-논산딸기로 세계딸기산업수도 논산 위상 높였다 지난 26일 막을 올린 축제는 개막 첫날부터 평일이라는 점이 무색할 만큼 전국 각지에서 몰려든 방문객들로 발 디딜 틈 없이 붐비면서 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "배우 문상민과 함께한 '폴꾸zip' 공개! | 마리끌레르 코리아 두쫀쿠, 봄동 비빔밥, 버터떡 그다음은 무조건 문상민이겠지! 국민 사위, 지독하게 얽히고 싶은 남자, 할머니의 첫사랑 상 등 수많은 수식어로 불리는 배우 문상민과 함께한 &lt;폴꾸zip&gt;을 공개합니다. 영화 &lt;파반느&gt;의 보드씬...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“스테디셀러가 비법…생식빵에 진정성 담아” 김만기 본아이에프 이지 브랜드 실장 두쫀쿠 등 트렌드 대신 ‘생식빵’ 집중 AOP 버터·동물성 크림, 재료... 두바이쫀득쿠키(두쫀쿠)처럼 빠르게 변하는 디저트 트렌드를 따라가기보다, 꾸준히 소비되는 메뉴로 장기적인...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 67만 인파...판매 15억 돌파 '역대급 흥행' 특히 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 다양한 딸기 디저트 부스가 연일 완판 행진을 이어가며 높은 인기를 실감케 했다. 논산딸기축제 체험 프로그램인 딸기잼 만들기에 참여한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "세종시 청년들, '달콤한 재능'으로 지역사회 온기 나눔 이번 프로그램은 나성동 소재 '베이크 프랑'에서 진행됐으며, 참여 청년 15명이 청년 강사의 지도로 '두쫀쿠'와 마들렌 등 디저트 베이킹 과정을 배웠다. 청년들은 교육을 통해 익힌 베이킹 기술로 만든 디저트를...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "단명 유행": [{"text": "K-논산딸기, 세계딸기산업수도 논산 위상 높였다 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[푸드 트렌드] GS더프레시, '조선호텔 김치' 첫 슈퍼마켓 전용 상품 출시... '두바이 쫀득 쿠키(두쫀쿠)' 열풍이 채 가시기도 전에 방송인 강호동의 '봄동 비빔밥' 챌린지가 화제를 모았고 이어 중국식 디저트 '버터떡'이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이 빠르게...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한국선 남아도는데 日선 뒤늦게 열풍…도둑까지 노린 '두쫀쿠' 한국의 '두바이 쫀득쿠키'(두쫀쿠)가 일본에서도 인기를 끌고 있는 가운데 일본의 한 무인 판매점에서 두쫀쿠를 노린 절도 사건이 발생해 현지 경찰이 수사에 나섰다. 30일 일본 매체 후지뉴스네트워크(FNN)는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 역대급 흥행…&quot;딸기엑스포 성공 보인다&quot; 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기) 체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 성황리 폐막…나흘간 67만명 방문, 딸기 150t 판매 성심당의 딸기소보로, 딸기모찌, 딸기두쫀쿠 등 다양한 먹거리를 내세운 디저트 부스 역시 완판 행진을 이어갔다. 어린이 상상마당과 자연 놀이 체험 마당, 회전익기(헬기) 체험, 딸기 무드등 만들기, 딸기 모종 심기 등...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "순천만잡월드 카페테리아 오픈 개장일인 28일에는 방문객을 위한 특별 행사로 '매직쇼', 아이와 부모가 함께하는 '두쫀쿠 만들기' 원데이클래스 등이 진행될 예정이다. 개장 기념으로 다음 달 4일까지 카페를 방문하는 모든 고객에게 '아메리카노 50% 할인...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스타벅스도 뛰어든 '버터떡' 전쟁…유행은 짧고 경쟁은 치열 '두쫀쿠(두바이쫀득쿠키)'에 이어 버터떡 등 SNS 인기 디저트가 빠르게 변화하는 가운데 카페 업계가 관련... 앞서 '두쫀쿠'의 인기에 업계에서 관련 제품을 앞다퉈 출시한 데 이어 버터떡에 대한 소비자의 관심이 커지자...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 70만명 방문…15억2천만원 판매고 딸기 판매 부스뿐 아니라 성심당의 '딸기소보로'·'딸기모찌'·'딸기두쫀쿠' 등 디저트 부스 역시 연일 판매를 이어갔다. 어린이 상상마당과 자연놀이 체험마당·회전익기(헬기)체험·육군병장 액세서리 체험·딸기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 대박, 흥행몰이 이젠 지역 넘어 세계로 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[조 기자의 잇템 췍] 유행 따라 먹어본 GS25 버터떡…재구매는 '글쎄' 요즘 디저트판에 '두쫀쿠'에 이어 또 하나의 유행 조짐이 보인다. 바로 '버터떡'이다. 중국 상하이에서 건너온 이색 간식으로, 찹쌀분말에 버터와 우유를 넣어 구운 퓨전 떡이다. 가격도 기존 두쫀쿠 대비 절반 수준이라...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[이달의 인물] 강훈식, 총 92조 ‘방산·투자’부터 ‘중동 원유’까지... 두쫀쿠(두바이 쫀득 쿠키)와 한과를 먼저 챙겼다. 라마단 이프타르 만찬에 초대된 손님이 달콤한 후식을 직접 가져가는 것이 예의라는 말을 미리 들어둔 터였다. 두바이 이름이 들어가지만 엄연한 K-디저트인 두쫀쿠는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "아이딧, 자컨 맛집이었네…미션은 실패 케미는 성공(날딧) 첫 번째 미션은 '얇은 피, 퍽퍽한 속의 두쫀쿠'와 '두꺼운 피, 촉촉한 속의 두쫀쿠' 중 하나를 선택하는 룰로, 멤버 전원의 선택이 일치하면 성공이다. 추유찬을 제외한 멤버들의 선택이 일치하며 미션은 실패했다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 '67만 명 운집' 역대급 흥행 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제, 방문객 67만명...판매금액 15억 2000만 원 사진=논산시 제공 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "K-논산딸기로 세계딸기산업수도 논산 위상 높였다 지난 26일 막을 올린 축제는 개막 첫날부터 평일이라는 점이 무색할 만큼 전국 각지에서 몰려든 방문객들로 발 디딜 틈 없이 붐비면서 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "배우 문상민과 함께한 '폴꾸zip' 공개! | 마리끌레르 코리아 두쫀쿠, 봄동 비빔밥, 버터떡 그다음은 무조건 문상민이겠지! 국민 사위, 지독하게 얽히고 싶은 남자, 할머니의 첫사랑 상 등 수많은 수식어로 불리는 배우 문상민과 함께한 &lt;폴꾸zip&gt;을 공개합니다. 영화 &lt;파반느&gt;의 보드씬...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“스테디셀러가 비법…생식빵에 진정성 담아” 김만기 본아이에프 이지 브랜드 실장 두쫀쿠 등 트렌드 대신 ‘생식빵’ 집중 AOP 버터·동물성 크림, 재료... 두바이쫀득쿠키(두쫀쿠)처럼 빠르게 변하는 디저트 트렌드를 따라가기보다, 꾸준히 소비되는 메뉴로 장기적인...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 67만 인파...판매 15억 돌파 '역대급 흥행' 특히 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 다양한 딸기 디저트 부스가 연일 완판 행진을 이어가며 높은 인기를 실감케 했다. 논산딸기축제 체험 프로그램인 딸기잼 만들기에 참여한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "세종시 청년들, '달콤한 재능'으로 지역사회 온기 나눔 이번 프로그램은 나성동 소재 '베이크 프랑'에서 진행됐으며, 참여 청년 15명이 청년 강사의 지도로 '두쫀쿠'와 마들렌 등 디저트 베이킹 과정을 배웠다. 청년들은 교육을 통해 익힌 베이킹 기술로 만든 디저트를...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "활동 및 체험": [{"text": "K-논산딸기, 세계딸기산업수도 논산 위상 높였다 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "두쫀쿠 이어 봄동 비빔밥도 끝물? 유행 갈수록 ‘초단기화’ 이유는? 올해만 놓고 봐도, 초겨울 돈 주고도 살 수 없던 ‘두쫀쿠(두바이 쫀득 쿠키)’ 인기가 확 꺽였다. 뒤를... 구글트렌드에 따르면 두쫀쿠는 약 3개월 만에 , 봄동 비빔밥은 약 1개월 만에 검색량 추이가 큰 폭으로 떨어졌다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[푸드 트렌드] GS더프레시, '조선호텔 김치' 첫 슈퍼마켓 전용 상품 출시... '두바이 쫀득 쿠키(두쫀쿠)' 열풍이 채 가시기도 전에 방송인 강호동의 '봄동 비빔밥' 챌린지가 화제를 모았고 이어 중국식 디저트 '버터떡'이 새로운 트렌드로 떠올랐다. 소셜미디어(SNS)를 중심으로 먹거리 유행이 빠르게...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한국선 남아도는데 日선 뒤늦게 열풍…도둑까지 노린 '두쫀쿠' 한국의 '두바이 쫀득쿠키'(두쫀쿠)가 일본에서도 인기를 끌고 있는 가운데 일본의 한 무인 판매점에서 두쫀쿠를 노린 절도 사건이 발생해 현지 경찰이 수사에 나섰다. 30일 일본 매체 후지뉴스네트워크(FNN)는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 역대급 흥행…&quot;딸기엑스포 성공 보인다&quot; 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기) 체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 성황리 폐막…나흘간 67만명 방문, 딸기 150t 판매 성심당의 딸기소보로, 딸기모찌, 딸기두쫀쿠 등 다양한 먹거리를 내세운 디저트 부스 역시 완판 행진을 이어갔다. 어린이 상상마당과 자연 놀이 체험 마당, 회전익기(헬기) 체험, 딸기 무드등 만들기, 딸기 모종 심기 등...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "순천만잡월드 카페테리아 오픈 개장일인 28일에는 방문객을 위한 특별 행사로 '매직쇼', 아이와 부모가 함께하는 '두쫀쿠 만들기' 원데이클래스 등이 진행될 예정이다. 개장 기념으로 다음 달 4일까지 카페를 방문하는 모든 고객에게 '아메리카노 50% 할인...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스타벅스도 뛰어든 '버터떡' 전쟁…유행은 짧고 경쟁은 치열 '두쫀쿠(두바이쫀득쿠키)'에 이어 버터떡 등 SNS 인기 디저트가 빠르게 변화하는 가운데 카페 업계가 관련... 앞서 '두쫀쿠'의 인기에 업계에서 관련 제품을 앞다퉈 출시한 데 이어 버터떡에 대한 소비자의 관심이 커지자...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 70만명 방문…15억2천만원 판매고 딸기 판매 부스뿐 아니라 성심당의 '딸기소보로'·'딸기모찌'·'딸기두쫀쿠' 등 디저트 부스 역시 연일 판매를 이어갔다. 어린이 상상마당과 자연놀이 체험마당·회전익기(헬기)체험·육군병장 액세서리 체험·딸기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 대박, 흥행몰이 이젠 지역 넘어 세계로 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[조 기자의 잇템 췍] 유행 따라 먹어본 GS25 버터떡…재구매는 '글쎄' 요즘 디저트판에 '두쫀쿠'에 이어 또 하나의 유행 조짐이 보인다. 바로 '버터떡'이다. 중국 상하이에서 건너온 이색 간식으로, 찹쌀분말에 버터와 우유를 넣어 구운 퓨전 떡이다. 가격도 기존 두쫀쿠 대비 절반 수준이라...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[이달의 인물] 강훈식, 총 92조 ‘방산·투자’부터 ‘중동 원유’까지... 두쫀쿠(두바이 쫀득 쿠키)와 한과를 먼저 챙겼다. 라마단 이프타르 만찬에 초대된 손님이 달콤한 후식을 직접 가져가는 것이 예의라는 말을 미리 들어둔 터였다. 두바이 이름이 들어가지만 엄연한 K-디저트인 두쫀쿠는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "아이딧, 자컨 맛집이었네…미션은 실패 케미는 성공(날딧) 첫 번째 미션은 '얇은 피, 퍽퍽한 속의 두쫀쿠'와 '두꺼운 피, 촉촉한 속의 두쫀쿠' 중 하나를 선택하는 룰로, 멤버 전원의 선택이 일치하면 성공이다. 추유찬을 제외한 멤버들의 선택이 일치하며 미션은 실패했다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "제28회 논산딸기축제 '67만 명 운집' 역대급 흥행 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기(헬기)체험...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제, 방문객 67만명...판매금액 15억 2000만 원 사진=논산시 제공 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를 활용한 디저트 부스 역시 연일 완판 행진을 이어갔다. 먹거리 외에도 어린이 상상마당과 자연놀이 체험마당, 회전익기...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "K-논산딸기로 세계딸기산업수도 논산 위상 높였다 지난 26일 막을 올린 축제는 개막 첫날부터 평일이라는 점이 무색할 만큼 전국 각지에서 몰려든 방문객들로 발 디딜 틈 없이 붐비면서 딸기 판매 부스뿐 아니라 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 딸기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "배우 문상민과 함께한 '폴꾸zip' 공개! | 마리끌레르 코리아 두쫀쿠, 봄동 비빔밥, 버터떡 그다음은 무조건 문상민이겠지! 국민 사위, 지독하게 얽히고 싶은 남자, 할머니의 첫사랑 상 등 수많은 수식어로 불리는 배우 문상민과 함께한 &lt;폴꾸zip&gt;을 공개합니다. 영화 &lt;파반느&gt;의 보드씬...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“스테디셀러가 비법…생식빵에 진정성 담아” 김만기 본아이에프 이지 브랜드 실장 두쫀쿠 등 트렌드 대신 ‘생식빵’ 집중 AOP 버터·동물성 크림, 재료... 두바이쫀득쿠키(두쫀쿠)처럼 빠르게 변하는 디저트 트렌드를 따라가기보다, 꾸준히 소비되는 메뉴로 장기적인...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "논산딸기축제 67만 인파...판매 15억 돌파 '역대급 흥행' 특히 딸기 판매 부스는 물론 성심당의 딸기소보로, 딸기모찌, 딸기 두쫀쿠 등 다양한 딸기 디저트 부스가 연일 완판 행진을 이어가며 높은 인기를 실감케 했다. 논산딸기축제 체험 프로그램인 딸기잼 만들기에 참여한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "세종시 청년들, '달콤한 재능'으로 지역사회 온기 나눔 이번 프로그램은 나성동 소재 '베이크 프랑'에서 진행됐으며, 참여 청년 15명이 청년 강사의 지도로 '두쫀쿠'와 마들렌 등 디저트 베이킹 과정을 배웠다. 청년들은 교육을 통해 익힌 베이킹 기술로 만든 디저트를...", "platform": "네이버 뉴스", "date": "2026-03-30"}]};
+const COLORS = ['#38bdf8','#a78bfa','#34d399','#fbbf24','#f87171'];
+
+// ────────────────────────────────────────────────────────────────────────────
+// Universal modal
+// ────────────────────────────────────────────────────────────────────────────
+function openModal(title, items) {
+  document.getElementById('modal-title').textContent = title;
+  const body = document.getElementById('modal-body');
+  const PLAT_COLOR = {'네이버 뉴스':'#03c75a','YouTube 댓글':'#ff4444'};
+  body.innerHTML = items.length ? items.map(t => `
+    <div class="modal-item" style="border-left-color:${PLAT_COLOR[t.platform]||'#334155'}">
+      <div class="modal-item-meta">
+        <span style="color:${PLAT_COLOR[t.platform]||'#64748b'};font-weight:600">${t.platform}</span>
+        <span style="color:#475569">${t.date}</span>
+        ${t.sentiment==='positive' ? '<span style="color:#34d399">긍정</span>' : t.sentiment==='negative' ? '<span style="color:#f87171">부정</span>' : ''}
+      </div>
+      <div class="modal-item-text">${t.text}</div>
+    </div>`).join('') : '<div style="color:#475569;text-align:center;padding:40px">관련 텍스트가 없어요</div>';
+  document.getElementById('modal-overlay').classList.add('active');
+}
+
+function closeModal() { document.getElementById('modal-overlay').classList.remove('active'); }
+
+// Emotion chip click
+window.showEmotionTexts = (word, sentiment) => {
+  const items = EMOTION_TEXTS[word] || [];
+  openModal(`"${word}" 관련 실제 텍스트 (${items.length}건)`, items);
+};
+
+// ────────────────────────────────────────────────────────────────────────────
+// Word cloud toggle
+// ────────────────────────────────────────────────────────────────────────────
+window.toggleWordCloud = () => {
+  const barWrap = document.getElementById('chart-sentiment');
+  const wcWrap  = document.getElementById('wc-canvas-wrap');
+  const btn     = document.getElementById('wc-btn');
+  if (wcWrap.style.display === 'none' || !wcWrap.style.display) {
+    const clusters = CLUSTER_DATA.clusters || [];
+    const wordMap = {};
+    clusters.forEach(c => {
+      (c.keywords||[]).forEach(kw => { wordMap[kw] = (wordMap[kw]||0) + 3; });
+      (c.positive_emotion_words||[]).forEach(w => { wordMap[w] = (wordMap[w]||0) + 2; });
+      (c.negative_emotion_words||[]).forEach(w => { wordMap[w] = (wordMap[w]||0) + 1; });
+    });
+    (CLUSTER_DATA.edges||[]).forEach(e => {
+      wordMap[e.source] = (wordMap[e.source]||0) + (e.weight||1);
+      wordMap[e.target] = (wordMap[e.target]||0) + (e.weight||1)*0.5;
+    });
+    const wordList = Object.entries(wordMap).sort((a,b)=>b[1]-a[1]).slice(0,60);
+
+    const canvas = document.getElementById('wc-canvas');
+    canvas.width  = wcWrap.clientWidth || 600;
+    canvas.height = 280;
+    WordCloud(canvas, {
+      list: wordList,
+      gridSize: 8,
+      weightFactor: 12,
+      fontFamily: 'Apple SD Gothic Neo, sans-serif',
+      color: () => ['#38bdf8','#a78bfa','#34d399','#fbbf24','#f87171'][Math.floor(Math.random()*5)],
+      backgroundColor: 'transparent',
+      rotateRatio: 0.3,
+    });
+
+    barWrap.style.display = 'none';
+    wcWrap.style.display  = 'block';
+    btn.textContent = '📊 바 차트 보기';
+  } else {
+    barWrap.style.display = 'block';
+    wcWrap.style.display  = 'none';
+    btn.textContent = '☁️ 워드클라우드';
+  }
+};
+
+// ────────────────────────────────────────────────────────────────────────────
+// KPIs
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const clusters = CLUSTER_DATA.clusters || [];
+  const avgPos = clusters.length
+    ? (clusters.reduce((s,c) => s + (c.positive_ratio||0), 0) / clusters.length * 100).toFixed(1)
+    : 0;
+  document.getElementById('kpi-pos').textContent = avgPos + '%';
+  document.getElementById('kpi-spikes').textContent = (SPIKE_DATA.spike_dates||[]).length + '일';
+  document.getElementById('kpi-clusters').textContent = clusters.length + '개';
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Source bar
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const stats = CLUSTER_DATA.source_stats || {};
+  const total = Object.values(stats).reduce((a,b) => a+b, 0);
+  if (!total) return;
+
+  const palette = {'naver_news':'#03c75a','youtube_comment':'#ff4444','x_post':'#aaaaaa'};
+  const labels  = {'naver_news':'네이버 뉴스','youtube_comment':'YouTube 댓글','x_post':'X(트위터)'};
+
+  const bar = document.getElementById('source-bar');
+  const leg = document.getElementById('source-legend');
+
+  Object.entries(stats).forEach(([k,v]) => {
+    const pct = (v/total*100).toFixed(1);
+    const seg = document.createElement('div');
+    seg.style.cssText = `flex:${pct};background:${palette[k]||'#64748b'};transition:flex .5s`;
+    seg.title = `${labels[k]||k}: ${v}건 (${pct}%)`;
+    bar.appendChild(seg);
+
+    const item = document.createElement('span');
+    item.innerHTML = `<span class="source-dot" style="background:${palette[k]||'#64748b'}"></span>${labels[k]||k} ${v.toLocaleString()}건 (${pct}%)`;
+    leg.appendChild(item);
+  });
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Time-series (날짜별 실제 발행 기준)
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const ts = SPIKE_DATA.timeseries || [];
+  const spikeDates = new Set(SPIKE_DATA.spike_dates || []);
+  const dates  = ts.map(d => d.date);
+  const counts = ts.map(d => d.count);
+
+  // 출처별 시계열
+  const bySource = SPIKE_DATA.timeseries_by_source || {};
+  const sourceColors = {'naver_news':'#03c75a','youtube_comment':'#ff4444','x_post':'#aaaaaa'};
+  const sourceLabels = {'naver_news':'네이버 뉴스','youtube_comment':'YouTube 댓글','x_post':'X'};
+
+  const markPoints = ts
+    .filter(d => spikeDates.has(d.date))
+    .map(d => {
+      const report = (SPIKE_DATA.spike_reports||[]).find(r => r.date === d.date);
+      return {
+        coord: [d.date, d.count],
+        value: '⚡',
+        symbolSize: 40,
+        itemStyle: {color:'#f59e0b'},
+        label: {show:true, formatter:'⚡', fontSize:16},
+        tooltip: { formatter: report ? `${d.date}<br><b>${report.trigger}</b>` : d.date }
+      };
+    });
+
+  // 이동평균 선
+  const window3 = 3;
+  const movAvg = counts.map((_, i) => {
+    const slice = counts.slice(Math.max(0, i-window3+1), i+1);
+    return +(slice.reduce((a,b)=>a+b,0)/slice.length).toFixed(1);
+  });
+
+  // DataLab 검색어 트렌드 (있으면 보조 y축으로 표시)
+  const dlDates  = DATALAB_TREND.map(d => d.period);
+  const dlRatios = DATALAB_TREND.map(d => d.ratio);
+  const hasDataLab = dlDates.length > 0;
+
+  const legendData = ['전체 언급량','이동평균(3일)'];
+  if (hasDataLab) legendData.push('네이버 검색 관심도');
+
+  const series = [
+    {
+      name:'전체 언급량', type:'bar',
+      data: counts,
+      itemStyle: {
+        color: (params) => spikeDates.has(dates[params.dataIndex]) ? '#f59e0b' : '#38bdf8',
+        borderRadius: [4,4,0,0]
+      },
+      markPoint: { data: markPoints },
+      barMaxWidth: 40,
+      yAxisIndex: 0,
+    },
+    {
+      name:'이동평균(3일)', type:'line', data: movAvg,
+      lineStyle: {color:'#a78bfa', type:'dashed', width:2},
+      itemStyle: {color:'#a78bfa'}, symbol:'none', smooth:true,
+      yAxisIndex: 0,
+    },
+    ...(hasDataLab ? [{
+      name:'네이버 검색 관심도', type:'line',
+      data: dlDates.map(d => {
+        const idx = dates.indexOf(d);
+        return idx >= 0 ? dlRatios[dlDates.indexOf(d)] : null;
+      }),
+      lineStyle: {color:'#fb923c', width:2},
+      itemStyle: {color:'#fb923c'}, symbol:'circle', symbolSize:4,
+      smooth:true, yAxisIndex:1,
+      tooltip: {valueFormatter: v => v != null ? v + ' (지수)' : '-'}
+    }] : [])
+  ];
+
+  const yAxes = [
+    {type:'value', name:'건수', nameTextStyle:{color:'#64748b'}, axisLabel:{color:'#94a3b8'}, splitLine:{lineStyle:{color:'#1e3a5f'}}},
+    ...(hasDataLab ? [{
+      type:'value', name:'관심도', nameTextStyle:{color:'#fb923c'},
+      axisLabel:{color:'#fb923c', formatter:'{value}'},
+      splitLine:{show:false}, min:0, max:100,
+    }] : [])
+  ];
+
+  const chart = echarts.init(document.getElementById('chart-ts'));
+  chart.setOption({
+    backgroundColor:'transparent',
+    tooltip:{
+      trigger:'axis', backgroundColor:'#1e293b', borderColor:'#334155',
+      textStyle:{color:'#e2e8f0'},
+      formatter: (params) => {
+        const date = params[0].axisValue;
+        const report = (SPIKE_DATA.spike_reports||[]).find(r=>r.date===date);
+        let s = `<b>${date}</b><br>`;
+        params.forEach(p => {
+          if (p.value != null) s += `${p.marker}${p.seriesName}: <b>${p.value}</b>${p.seriesName.includes('관심도') ? '' : '건'}<br>`;
+        });
+        if (report) s += `<div style="margin-top:6px;color:#f59e0b;font-size:12px">⚡ ${report.trigger}</div>`;
+        return s;
+      }
+    },
+    legend:{data:legendData, textStyle:{color:'#94a3b8'}, top:0},
+    grid:{top:40, bottom:40, left:50, right: hasDataLab ? 60 : 20, containLabel:true},
+    xAxis:{type:'category', data:dates, axisLabel:{color:'#94a3b8', rotate:dates.length>15?30:0}, axisLine:{lineStyle:{color:'#334155'}}},
+    yAxis: yAxes,
+    series
+  });
+  window.addEventListener('resize', ()=>chart.resize());
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Sentiment bar + Emotion words
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const clusters = CLUSTER_DATA.clusters || [];
+  const labels = clusters.map(c => c.label);
+  const pos    = clusters.map(c => +(c.positive_ratio*100).toFixed(1));
+  const neg    = clusters.map(c => +(c.negative_ratio*100).toFixed(1));
+
+  const chart = echarts.init(document.getElementById('chart-sentiment'));
+  chart.setOption({
+    backgroundColor:'transparent',
+    tooltip:{
+      trigger:'axis', backgroundColor:'#1e293b', borderColor:'#334155',
+      textStyle:{color:'#e2e8f0'},
+      formatter: (params) => {
+        const ci = params[0].dataIndex;
+        const c  = clusters[ci];
+        const posWords = (c.positive_emotion_words||[]).join(', ') || '—';
+        const negWords = (c.negative_emotion_words||[]).join(', ') || '—';
+        return `<b>${c.label}</b><br>
+          긍정 ${pos[ci]}% | 부정 ${neg[ci]}%<br>
+          <span style="color:#34d399">긍정어: ${posWords}</span><br>
+          <span style="color:#f87171">부정어: ${negWords}</span>`;
+      }
+    },
+    legend:{data:['긍정','부정'], textStyle:{color:'#94a3b8'}, top:0},
+    grid:{top:30, left:20, right:20, bottom:10, containLabel:true},
+    xAxis:{type:'value', max:100, axisLabel:{color:'#94a3b8', formatter:'{value}%'}, splitLine:{lineStyle:{color:'#1e3a5f'}}},
+    yAxis:{type:'category', data:labels, axisLabel:{color:'#e2e8f0', width:100, overflow:'truncate'}},
+    series:[
+      {name:'긍정', type:'bar', stack:'s', data:pos, itemStyle:{color:'#34d399', borderRadius:[4,0,0,4]}},
+      {name:'부정', type:'bar', stack:'s', data:neg, itemStyle:{color:'#f87171', borderRadius:[0,4,4,0]}}
+    ]
+  });
+  window.addEventListener('resize',()=>chart.resize());
+
+  // Emotion word chips per cluster (clickable)
+  const container = document.getElementById('emotion-words');
+  clusters.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #0f172a';
+    const posW = (c.positive_emotion_words||[]).map(w=>`<span class="chip chip-pos" style="cursor:pointer" onclick="showEmotionTexts('${w}','positive')">${w}</span>`).join('');
+    const negW = (c.negative_emotion_words||[]).map(w=>`<span class="chip chip-neg" style="cursor:pointer" onclick="showEmotionTexts('${w}','negative')">${w}</span>`).join('');
+    row.innerHTML = `
+      <div style="font-size:.8rem;font-weight:600;color:${COLORS[i%COLORS.length]};margin-bottom:6px">${c.label}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div><div style="font-size:.7rem;color:#34d399;margin-bottom:4px">긍정 표현</div><div class="emotion-chips">${posW||'<span style="color:#475569;font-size:.75rem">없음</span>'}</div></div>
+        <div><div style="font-size:.7rem;color:#f87171;margin-bottom:4px">부정 표현</div><div class="emotion-chips">${negW||'<span style="color:#475569;font-size:.75rem">없음</span>'}</div></div>
+      </div>`;
+    container.appendChild(row);
+  });
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Pie + cluster stories
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const clusters = CLUSTER_DATA.clusters || [];
+  const pieData  = clusters.map((c,i) => ({
+    name: c.label,
+    value: Math.round((c.positive_ratio + c.negative_ratio) * 100),
+    itemStyle: {color: COLORS[i%COLORS.length]}
+  }));
+
+  const chart = echarts.init(document.getElementById('chart-pie'));
+  chart.setOption({
+    backgroundColor:'transparent',
+    tooltip:{trigger:'item', backgroundColor:'#1e293b', borderColor:'#334155', textStyle:{color:'#e2e8f0'}, formatter:'{b}<br>{d}%'},
+    legend:{orient:'vertical', right:0, textStyle:{color:'#94a3b8', fontSize:11}},
+    series:[{
+      type:'pie', radius:['38%','68%'], center:['38%','50%'],
+      data: pieData, label:{show:false},
+      emphasis:{itemStyle:{shadowBlur:10,shadowColor:'rgba(0,0,0,.5)'}}
+    }]
+  });
+  window.addEventListener('resize',()=>chart.resize());
+
+  // Pie click → modal
+  chart.on('click', (params) => {
+    const label = params.name;
+    const items = CLUSTER_TEXTS[label] || [];
+    openModal(`"${label}" 관련 대화 (${items.length}건)`, items);
+  });
+
+  // Per-cluster mini-story
+  const stContainer = document.getElementById('cluster-stories');
+  clusters.forEach((c,i) => {
+    const div = document.createElement('div');
+    div.style.cssText = `background:#0f172a;border-radius:8px;padding:10px 12px;border-left:3px solid ${COLORS[i%COLORS.length]}`;
+    const posEmoji = c.positive_ratio >= 0.5 ? '😊' : '😟';
+    div.innerHTML = `
+      <div style="font-size:.8rem;font-weight:600;color:${COLORS[i%COLORS.length]};margin-bottom:4px">${posEmoji} ${c.label}</div>
+      <div style="font-size:.75rem;color:#94a3b8;line-height:1.5">${(c.sample_texts||[]).slice(0,1).join('')}</div>`;
+    stContainer.appendChild(div);
+  });
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Knowledge Graph (interactive)
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const edges    = CLUSTER_DATA.edges || [];
+  const clusters = CLUSTER_DATA.clusters || [];
+
+  // Build node map
+  const nodeMap = {};
+  const edgeMap = {}; // node → [connected nodes]
+
+  edges.forEach(e => {
+    nodeMap[e.source] = nodeMap[e.source] || {name:e.source, value:0, category:0};
+    nodeMap[e.target] = nodeMap[e.target] || {name:e.target, value:0, category:0};
+    nodeMap[e.source].value += (e.weight||1);
+    nodeMap[e.target].value += (e.weight||1)*0.5;
+    if (!edgeMap[e.source]) edgeMap[e.source] = [];
+    if (!edgeMap[e.target]) edgeMap[e.target] = [];
+    edgeMap[e.source].push(e.target);
+    edgeMap[e.target].push(e.source);
+  });
+
+  // Assign cluster category
+  const kwToCluster = {};
+  clusters.forEach((c,ci) => {
+    (c.keywords||[]).forEach(kw => {
+      kwToCluster[kw] = ci;
+      if (!nodeMap[kw]) nodeMap[kw] = {name:kw, value:1, category:ci};
+      else nodeMap[kw].category = ci;
+    });
+  });
+
+  const nodes = Object.values(nodeMap).map(n => ({
+    ...n,
+    symbolSize: Math.min(55, Math.max(18, n.value * 4 + 18)),
+    itemStyle: {color: COLORS[n.category % COLORS.length]}
+  }));
+  const links = edges.map(e => ({source:e.source, target:e.target, value:e.weight||1}));
+  const categories = clusters.map((c,i) => ({name:c.label, itemStyle:{color:COLORS[i%COLORS.length]}}));
+
+  const chart = echarts.init(document.getElementById('chart-graph'));
+  chart.setOption({
+    backgroundColor:'transparent',
+    tooltip:{
+      trigger:'item', backgroundColor:'#1e293b', borderColor:'#334155',
+      textStyle:{color:'#e2e8f0'},
+      formatter: (p) => p.dataType==='node'
+        ? `<b>${p.name}</b><br>연결 수: ${(edgeMap[p.name]||[]).length}개`
+        : `${p.data.source} → ${p.data.target}`
+    },
+    legend:{data:categories.map(c=>c.name), textStyle:{color:'#94a3b8',fontSize:11}, top:6},
+    series:[{
+      type:'graph', layout:'force',
+      data:nodes, links, categories,
+      roam:true, draggable:true,
+      label:{show:true, position:'right', color:'#e2e8f0', fontSize:11},
+      lineStyle:{color:'#334155', curveness:0.15, opacity:0.6},
+      force:{repulsion:220, gravity:0.08, edgeLength:[60,180], layoutAnimation:true},
+      emphasis:{
+        focus:'adjacency',
+        itemStyle:{shadowBlur:12, shadowColor:'rgba(255,255,255,.2)'},
+        lineStyle:{width:3, color:'#38bdf8'}
+      }
+    }]
+  });
+
+  // Click handler
+  chart.on('click', {dataType:'node'}, (params) => {
+    const name    = params.name;
+    const related = [...new Set(edgeMap[name]||[])];
+    const ci      = kwToCluster[name] ?? nodeMap[name]?.category ?? 0;
+    const cluster = clusters[ci] || {};
+
+    // Highlight in graph
+    chart.dispatchAction({type:'focusNodeAdjacency', dataIndex: params.dataIndex});
+
+    // Update right panel
+    document.getElementById('graph-default').style.display = 'none';
+    const detail = document.getElementById('node-detail');
+    detail.classList.add('active');
+
+    document.getElementById('nd-name').textContent = name;
+    document.getElementById('nd-cluster').textContent =
+      `군집: ${cluster.label || '미분류'} · 연결 키워드 ${related.length}개`;
+
+    // Related chips
+    const relContainer = document.getElementById('nd-related');
+    relContainer.innerHTML = related.length
+      ? related.map(r => `<span class="related-chip" onclick="clickNode('${r}')">${r}</span>`).join('')
+      : '<span style="color:#475569;font-size:.8rem">연결 없음</span>';
+
+    // 실제 CSV 텍스트 (KEYWORD_TEXTS에서 조회)
+    const samples = document.getElementById('nd-samples');
+    const realTexts = KEYWORD_TEXTS[name] || [];
+    if (realTexts.length) {
+      const PLAT_COLOR = {'네이버 뉴스':'#03c75a','YouTube 댓글':'#ff4444','X(트위터)':'#aaaaaa'};
+      samples.innerHTML = realTexts.slice(0, 5).map(t => `
+        <div class="sample-text">
+          <span style="font-size:.68rem;color:${PLAT_COLOR[t.platform]||'#64748b'};font-weight:600;margin-right:6px">[${t.platform}]</span>
+          <span style="color:#64748b;font-size:.68rem">${t.date}</span>
+          <div style="margin-top:4px">${t.text}</div>
+        </div>`).join('');
+    } else {
+      samples.innerHTML = '<div style="color:#475569;font-size:.8rem">해당 키워드가 포함된 텍스트가 없어요</div>';
+    }
+
+    // Emotion words
+    const posW = (cluster.positive_emotion_words||[]);
+    const negW = (cluster.negative_emotion_words||[]);
+    document.getElementById('nd-emotions').innerHTML =
+      `<div style="margin-bottom:6px">${posW.map(w=>`<span class="chip chip-pos">${w}</span>`).join(' ')||'—'}</div>
+       <div>${negW.map(w=>`<span class="chip chip-neg">${w}</span>`).join(' ')||'—'}</div>`;
+  });
+
+  // Allow clicking related chips to navigate
+  window.clickNode = (name) => {
+    const idx = nodes.findIndex(n=>n.name===name);
+    if (idx>=0) chart.dispatchAction({type:'click', dataIndex:idx, dataType:'node', seriesIndex:0});
+  };
+
+  window.addEventListener('resize',()=>chart.resize());
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Spike reports (with outlier highlighting + insight)
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const reports = SPIKE_DATA.spike_reports || [];
+  const ts = SPIKE_DATA.timeseries || [];
+  if (!reports.length) return;
+  document.getElementById('spike-section').style.display = 'block';
+
+  // Compute outliers from timeseries counts on spike dates
+  const spikeCounts = reports.map(r => {
+    const t = ts.find(d=>d.date===r.date);
+    return t ? t.count : 0;
+  });
+  const mean = spikeCounts.reduce((a,b)=>a+b,0) / (spikeCounts.length||1);
+  const std  = Math.sqrt(spikeCounts.reduce((a,b)=>a+(b-mean)**2,0) / (spikeCounts.length||1));
+  const extremeThreshold = mean + 1.5*std;
+
+  // Insight synthesis
+  const triggers = reports.map(r=>r.trigger).filter(Boolean);
+  const keywordsAll = reports.flatMap(r=>r.keywords||[]);
+  const kwCount = {};
+  keywordsAll.forEach(k => kwCount[k] = (kwCount[k]||0)+1);
+  const topKw = Object.entries(kwCount).sort((a,b)=>b[1]-a[1]).slice(0,5).map(e=>e[0]);
+
+  const insightCard = document.createElement('div');
+  insightCard.className = 'insight-card';
+  insightCard.innerHTML = `
+    <div class="insight-title">🔍 폭증 패턴 종합 인사이트</div>
+    <div class="insight-item">총 ${reports.length}번의 언급 폭증 중 ${spikeCounts.filter(c=>c>extremeThreshold).length}건이 극단적 폭증(이동평균 대비 현저히 높음)으로 분류됩니다.</div>
+    <div class="insight-item">반복 등장 키워드: <strong style="color:#60a5fa">${topKw.join(', ')}</strong> — 이 키워드들이 폭증의 핵심 트리거입니다.</div>
+    <div class="insight-item">주요 트리거 패턴: ${triggers.slice(0,3).join(' / ')}</div>`;
+  document.getElementById('spike-list').appendChild(insightCard);
+
+  reports.forEach((r, i) => {
+    const count = spikeCounts[i];
+    const isExtreme = count > extremeThreshold;
+    const div = document.createElement('div');
+    div.className = 'spike-card' + (isExtreme ? ' extreme-spike' : '');
+    div.innerHTML = `
+      <div class="spike-date">📅 ${r.date} <span style="color:#94a3b8;font-size:.75rem">(${count.toLocaleString()}건)</span>
+        ${isExtreme ? '<span class="extreme-badge">극단적 폭증</span>' : ''}</div>
+      <div class="spike-trigger">⚡ ${r.trigger}</div>
+      <div class="spike-explain">${r.explanation}</div>
+      <div class="spike-keywords">${(r.keywords||[]).map(k=>`<span class="spike-kw">${k}</span>`).join('')}</div>`;
+    document.getElementById('spike-list').appendChild(div);
+  });
+})();
+</script>
+</body>
+</html>
